@@ -30,7 +30,7 @@
   <img src="lumi.webp" alt="Lumi">
   <h1>LEGENDARIO</h1>
   <div id="ok">
-    <p>Te invitaron a una <b>misión en equipo</b>.</p>
+    <p id="what">Te invitaron a una <b>misión en equipo</b>.</p>
     <a class="btn" id="open" href="#">Abrir en la app</a>
     <div class="card">
       <p>¿No se abrió? En la app, ve a <b>Amigos</b> y pega este código:</p>
@@ -40,16 +40,20 @@
     <div class="card" id="noapp">
       <p>¿Aún no tienes Legendario? Pídele a quien te invitó el enlace para instalarla en Android.</p>
     </div>
-    <small>Al abrirla verás la misión y quién te invita. Tú pides unirte y esa persona decide. Nadie ve tus otras misiones.</small>
+    <small id="how">Al abrirla verás la misión y quién te invita. Tú pides unirte y esa persona decide. Nadie ve tus otras misiones.</small>
   </div>
   <div id="bad" class="hide card">
     <p>Este enlace no está completo. Pídele a quien te invitó que te lo vuelva a enviar.</p>
   </div>
 </main>
 <script>
-  // Solo se acepta un código con la forma EQ-XXXXXX; cualquier otra cosa no se usa en ninguna parte.
+  // Solo se acepta un código con la forma EQ-XXXXXX (misión) o GR-XXXXXX (gremio); nada más se usa en ninguna parte.
   var raw = new URLSearchParams(location.search).get('c') || '';
-  var code = /^EQ-[A-Z0-9]{6}$/i.test(raw) ? raw.toUpperCase() : null;
+  var code = /^(EQ|GR)-[A-Z0-9]{6}$/i.test(raw) ? raw.toUpperCase() : null;
+  if (code && code.indexOf('GR-') === 0) {
+    document.getElementById('what').innerHTML = 'Te invitaron a un <b>gremio</b>.';
+    document.getElementById('how').textContent = 'Al abrirla verás el gremio y quién lo creó. Tú pides entrar y esa persona decide. Nadie ve tus misiones.';
+  }
   if (!code) {
     document.getElementById('ok').classList.add('hide');
     document.getElementById('bad').classList.remove('hide');
