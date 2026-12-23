@@ -14,14 +14,16 @@
 <!--
   Panel del reino: tablero para quien administra el proyecto, FUERA de la app (no pesa nada en el celular).
   Aquí no hay ningún secreto: la URL y la llave publicable son las mismas públicas de la app. La seguridad la pone el
-  servidor (0038, 0044 y 0046): solo una cuenta en la tabla `admins` recibe datos; cualquier otra ve «SOLO_ADMIN».
-  Las métricas son totales, nunca personas.
+  servidor (0038, 0044, 0046 y 0073): solo una cuenta en la tabla `admins` recibe datos; cualquier otra ve «SOLO_ADMIN».
+  Las métricas son totales. La única excepción son los reportes: nombre y nivel del héroe reportado, nunca quién reportó.
+  Regla del diseño (dic 2026): arriba lo que pide hacer algo; ninguna lista muestra más de 5 renglones sin pedirlo.
 -->
 <style>
   :root {
     --bg: #14102a; --card: #1e1940; --card2: #272052; --well: #100c24; --line: #352d68; --line2: #463c86;
     --gold: #e2b65c; --gold2: #f3cf7e; --text: #f6ecd2; --soft: #b6add6; --dim: #8a81ad;
     --good: #7fd6a0; --warn: #f2c46b; --bad: #ff9c8a; --violet: #9a88ff;
+    --c1: #c08a2a; --c2: #8a76f5; /* series de las gráficas: se distinguen también con daltonismo */
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: 64px; }
@@ -62,47 +64,64 @@
   .grid2 { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 
   /* La frase de arriba */
-  .story { margin-top: 16px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line2);
-           background: linear-gradient(135deg, rgba(226,182,92,.12), rgba(154,136,255,.08)); color: var(--text); font-size: 15.5px; }
+  .story { margin-top: 10px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line2); background: var(--card2); color: var(--text); font-size: 15.5px; }
   .story b { color: var(--gold2); }
+
+  /* Para atender */
+  .todo { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .todo:first-child { padding-top: 0; } .todo:last-child { border-bottom: 0; padding-bottom: 0; }
+  .todo .ic { flex: none; width: 38px; height: 38px; border-radius: 12px; background: var(--well); display: grid; place-items: center; font-size: 19px; }
+  .todo .tx { flex: 1; min-width: 0; }
+  .todo .kind { font-size: 12.5px; font-weight: 700; color: var(--dim); }
+  .todo .ttl { font-weight: 800; overflow-wrap: anywhere; }
+  .todo .meta { font-size: 13px; color: var(--soft); margin: 2px 0 0; }
+  .todo .acts { flex: none; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; cursor: pointer; }
+  .clamp.open { display: block; }
+  .count { background: var(--gold); color: #241a05; font: 800 12.5px Nunito, system-ui, sans-serif; border-radius: 99px; padding: 1px 8px; }
 
   /* Números grandes */
   .kpis { display: grid; gap: 12px; grid-template-columns: repeat(4, 1fr); }
   .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 2px; }
   .kpi .lbl { font-size: 13px; font-weight: 700; color: var(--soft); }
-  .kpi .num { font-size: 34px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
-  .kpi .hint { margin-top: auto; padding-top: 6px; }
+  .kpi .num { font-size: 34px; font-weight: 800; line-height: 1.15; }
+  .kpi .hint { padding-top: 4px; }
+  .kpi svg { display: block; width: 100%; height: 34px; margin-top: auto; padding-top: 6px; overflow: visible; }
   .delta { font-size: 12.5px; font-weight: 700; color: var(--dim); }
   .delta.up { color: var(--good); } .delta.down { color: var(--bad); }
-  .minis { display: grid; gap: 10px; grid-template-columns: repeat(4, 1fr); margin-top: 12px; }
-  .mini { background: var(--card2); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .mini span { color: var(--soft); font-size: 13px; }
-  .mini b { font-size: 18px; font-variant-numeric: tabular-nums; }
 
   /* Barras */
   .bar { height: 10px; border-radius: 99px; background: var(--well); overflow: hidden; }
-  .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #c98a1e, var(--gold)); }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: var(--c1); }
   .bar.good i { background: linear-gradient(90deg, #3e9f69, var(--good)); }
   .bar.warn i { background: linear-gradient(90deg, #c98a1e, var(--warn)); }
   .bar.bad i { background: linear-gradient(90deg, #c4523f, var(--bad)); }
   .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 
   /* Gráficas */
-  .chart { position: relative; height: 150px; margin-top: 6px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .chart .gl { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
-  .chart .gl span { position: absolute; left: 4px; top: -16px; font-size: 11px; color: var(--dim); }
-  .cols { position: absolute; inset: 0 0 0 4px; display: flex; align-items: flex-end; gap: 3px; }
-  .cols > div { flex: 1; height: 100%; display: flex; align-items: flex-end; gap: 1px; min-width: 0; }
-  .cols i { flex: 1; border-radius: 3px 3px 0 0; min-height: 2px; background: var(--gold); }
-  .cols i.v { background: var(--violet); }
-  .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); margin-top: 4px; }
-  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--soft); margin-top: 8px; }
-  .legend b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .plot { position: relative; margin-top: 6px; touch-action: pan-y; }
+  .plot svg { display: block; width: 100%; height: 170px; }
+  .plot text { fill: var(--dim); font: 11px Nunito, system-ui, sans-serif; }
+  .tip { position: absolute; top: 0; pointer-events: none; background: var(--well); border: 1px solid var(--line2); border-radius: 10px; padding: 6px 10px; font-size: 12.5px; white-space: nowrap; color: var(--soft); }
+  .tip b { color: var(--text); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--soft); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
   .weeks { display: flex; align-items: flex-end; gap: 8px; height: 150px; padding-top: 6px; }
   .weeks div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
-  .weeks em { width: 100%; max-width: 40px; background: linear-gradient(180deg, var(--gold2), #c98a1e); border-radius: 6px 6px 2px 2px; min-height: 2px; }
+  .weeks em { width: 100%; max-width: 24px; background: var(--c1); border-radius: 4px 4px 0 0; min-height: 2px; }
   .weeks small { font-size: 11px; }
   .weeks .n { color: var(--text); font-weight: 700; }
+
+  /* Cuentas: pasos de las nuevas y cuántas siguen viniendo */
+  .step-r { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; margin-bottom: 12px; font-size: 14px; }
+  .step-r .bar { grid-column: 1 / -1; }
+  .step-r .bar i { background: var(--c1); }
+  .step-r b { font-variant-numeric: tabular-nums; }
+  .step-r span:nth-child(2) { color: var(--soft); }
+  .stack { display: flex; gap: 2px; height: 22px; margin: 4px 0 12px; }
+  .stack i { border-radius: 4px; min-width: 4px; }
+  .who { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 5px 0; }
+  .who i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
 
   /* Hitos */
   .goals { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
@@ -134,8 +153,6 @@
   .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   details { margin-top: 12px; }
   summary { cursor: pointer; color: var(--gold2); font-size: 14px; font-weight: 700; }
-  .ver { font-size: 13px; color: var(--soft); margin: 12px 0 4px; }
-  .ver b { color: var(--text); }
   .ok-big { display: flex; align-items: center; gap: 10px; color: var(--good); font-weight: 700; }
 
   /* Formularios y botones */
@@ -146,6 +163,8 @@
            color: #241a05; font: 800 14px Nunito, system-ui, sans-serif; cursor: pointer; }
   button.ghost { background: transparent; color: var(--gold2); }
   button.small { padding: 6px 12px; font-size: 13px; }
+  button.more { margin-top: 10px; border-color: var(--line2); background: transparent; color: var(--gold2); padding: 7px 14px; font-size: 13px; }
+  button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--gold2); outline-offset: 2px; }
   button:disabled { opacity: .5; cursor: default; }
   .tabs { display: flex; gap: 8px; margin: 12px 0 4px; }
   .tabs button { flex: 1; }
@@ -155,7 +174,7 @@
   .narrow { max-width: 440px; margin: 40px auto 0; }
 
   @media (max-width: 760px) {
-    .kpis, .minis { grid-template-columns: repeat(2, 1fr); }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
   }
   @media (max-width: 560px) {
     main { padding: 14px 12px 44px; }
@@ -168,7 +187,8 @@
     .grid2 { grid-template-columns: 1fr; }
     table { font-size: 13px; }
     th, td { padding: 6px 4px; }
-    .err-screen { display: none; }
+    .todo { flex-wrap: wrap; }
+    .todo .acts { width: 100%; justify-content: flex-start; padding-left: 50px; }
   }
   [hidden] { display: none !important; }
 </style>
@@ -179,7 +199,7 @@
     <img class="logo" src="icon.png" alt="" width="52" height="52">
     <div class="brand">
       <h1>Panel del reino</h1>
-      <p>Cómo va el reino, en números. Solo totales: nunca personas.</p>
+      <p>Qué pide tu atención y cómo va el reino.</p>
     </div>
     <div class="actions">
       <span id="stamp" class="stamp"></span>
@@ -219,89 +239,63 @@
 
   <div id="dash" hidden>
     <nav class="jump" aria-label="Secciones">
-      <a href="#s-hoy">Hoy</a><a href="#s-crece">Crecimiento</a><a href="#s-hitos">Hitos</a><a href="#s-uso">Qué se usa</a>
-      <a href="#s-server">Servidor</a><a href="#s-errores">Errores</a><a href="#s-reportes">Reportes</a><a href="#s-monedas">Monedas</a>
+      <a href="#s-atender">Para atender</a><a href="#s-semana">Esta semana</a><a href="#s-cuentas">Cuentas</a><a href="#s-crece">Crecimiento</a>
+      <a href="#s-uso">Qué se usa</a><a href="#s-monedas">Monedas</a><a href="#s-server">Servidor</a>
     </nav>
 
     <div id="story" class="story">Cargando…</div>
-    <div id="loadMsg" class="msg"></div>
+    <div id="loadMsg" class="msg" role="status"></div>
 
-    <!-- 1. Lo principal -->
-    <section class="sec" id="s-hoy">
-      <div class="sec-h"><h2>Hoy</h2><p>Los 4 números que dicen si el reino crece</p></div>
+    <!-- 1. Lo que pide hacer algo: personas y gremios reportados, errores y el servidor si se llena -->
+    <section class="sec" id="s-atender">
+      <div class="sec-h"><h2>Para atender</h2><span id="todoCount" class="count" hidden></span></div>
+      <div class="card"><div id="todo"></div><details id="doneBox" hidden><summary id="doneSum"></summary><div id="done" style="margin-top:12px"></div></details></div>
+    </section>
+
+    <!-- 2. La semana -->
+    <section class="sec" id="s-semana">
+      <div class="sec-h"><h2>Esta semana</h2></div>
       <div class="kpis">
-        <div class="kpi"><span class="lbl">Activos por semana</span><span class="num" id="m_opened">–</span><span class="delta" id="m_opened_d"></span>
-          <span class="hint">Abrieron la app en los últimos 7 días. Es el número de los hitos.</span></div>
-        <div class="kpi"><span class="lbl">Hicieron algo</span><span class="num" id="m_did">–</span><span class="delta" id="m_did_d"></span>
-          <span class="hint">Marcaron o cambiaron algo en 7 días (no solo abrieron).</span></div>
+        <div class="kpi"><span class="lbl">Abrieron la app</span><span class="num" id="m_opened">–</span><span class="delta" id="m_opened_d"></span><div id="sp_opened"></div></div>
+        <div class="kpi"><span class="lbl">Hicieron algo</span><span class="num" id="m_did">–</span><span class="delta" id="m_did_d"></span><div id="sp_did"></div></div>
+        <div class="kpi"><span class="lbl">Cuentas nuevas</span><span class="num" id="m_new">–</span><span class="delta" id="m_new_d"></span></div>
         <div class="kpi"><span class="lbl">Se quedan al mes</span><span class="num" id="m_ret">–</span><span class="delta" id="m_ret_d"></span>
-          <span class="hint">De quienes llegaron hace 30–60 días, cuántos siguen abriendo la app (D30).</span></div>
-        <div class="kpi"><span class="lbl">Cuentas nuevas</span><span class="num" id="m_new">–</span><span class="delta"></span>
-          <span class="hint">Creadas en los últimos 7 días.</span></div>
+          <span class="hint">De quienes llegaron hace 30 a 60 días, cuántos abrieron la app esta semana.</span></div>
       </div>
-      <div class="minis">
-        <div class="mini"><span>Cuentas en total</span><b id="m_acc">–</b></div>
-        <div class="mini"><span>Gremios activos</span><b id="m_gld">–</b></div>
-        <div class="mini"><span>Amistades</span><b id="m_fr">–</b></div>
-        <div class="mini"><span>Errores en 7 días</span><b id="m_err">–</b></div>
-      </div>
+      <div id="goals" style="margin-top:12px"></div>
     </section>
 
-    <!-- 2. Crecimiento -->
-    <section class="sec" id="s-crece">
-      <div class="sec-h"><h2>Crecimiento</h2><p>Si sube, vamos bien</p></div>
+    <!-- 3. Cuentas -->
+    <section class="sec" id="s-cuentas">
+      <div class="sec-h"><h2>Cuentas</h2></div>
       <div class="grid2">
-        <div class="card"><h3>📈 Activos día a día</h3><div id="daily"></div></div>
-        <div class="card"><h3>🌱 Cuentas nuevas por semana</h3><div id="weeks" class="weeks"></div></div>
+        <div class="card"><h3>¿Hasta dónde llegan las nuevas?</h3><div id="steps"></div></div>
+        <div class="card"><h3>¿Quiénes siguen viniendo?</h3><div id="presence"></div></div>
       </div>
-    </section>
-
-    <!-- 3. Hitos -->
-    <section class="sec" id="s-hitos">
-      <div class="sec-h"><h2>Hitos</h2><p>Del plan de lanzamiento</p></div>
-      <div id="goals" class="goals"></div>
       <p class="hint" style="margin-top:8px">Solo cuentan las cuentas: quien usa la app sin cuenta sale en Play Console.</p>
     </section>
 
-    <!-- 4. Qué se usa -->
-    <section class="sec" id="s-uso">
-      <div class="sec-h"><h2>Qué se usa</h2><p>Cosas nuevas esta semana contra la anterior</p></div>
-      <div class="card">
-        <div class="scroll"><table class="num-r"><thead><tr><th></th><th>Esta semana</th><th>La anterior</th></tr></thead><tbody id="usage"></tbody></table></div>
-        <p class="hint">Solo cuántas, nunca de quién.</p>
-      </div>
-    </section>
-
-    <!-- 5. Servidor -->
-    <section class="sec" id="s-server">
-      <div class="sec-h"><h2>Servidor</h2><p>Cuánto del plan gratis de Supabase se usa</p></div>
+    <!-- 4. Crecimiento -->
+    <section class="sec" id="s-crece">
+      <div class="sec-h"><h2>Crecimiento</h2></div>
       <div class="grid2">
-        <div class="card"><div id="meters" class="meters"></div></div>
-        <div class="card">
-          <h3>🔮 ¿Cuándo se quedaría corto?</h3>
-          <div id="forecast" class="forecast"></div>
-          <details id="tablesBox"><summary>Lo que más pesa</summary><div class="scroll"><table class="num-r"><thead><tr><th>Tabla</th><th>Filas</th><th>Tamaño</th></tr></thead><tbody id="tables"></tbody></table></div></details>
-          <p class="hint" style="margin-top:12px">El tráfico de salida (5 GB al mes) no se puede leer desde aquí: míralo en
-            <a href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noopener">Supabase → Usage ↗</a>.</p>
-        </div>
+        <div class="card"><h3>Día a día, los últimos 30</h3><div id="daily"></div></div>
+        <div class="card"><h3>Cuentas nuevas por semana</h3><div id="weeks" class="weeks"></div></div>
       </div>
     </section>
 
-    <!-- 6. Errores -->
-    <section class="sec" id="s-errores">
-      <div class="sec-h"><h2>Errores</h2><p>De la última semana</p></div>
-      <div class="card"><div id="errors"></div></div>
+    <!-- 5. Qué se usa -->
+    <section class="sec" id="s-uso">
+      <div class="sec-h"><h2>Qué se usa</h2></div>
+      <div class="grid2">
+        <div class="card"><h3>Esta semana y la anterior</h3><div id="usage"></div></div>
+        <div class="card"><h3>Caminos más empezados</h3><div id="pathStarts"></div></div>
+      </div>
     </section>
 
-    <!-- 6b. Reportes de gremios abiertos -->
-    <section class="sec" id="s-reportes">
-      <div class="sec-h"><h2>Gremios reportados</h2><p>Gremios abiertos que alguien reportó. «Cerrar» lo saca de Descubrir (el gremio sigue para sus miembros).</p></div>
-      <div class="card"><div id="reports"></div></div>
-    </section>
-
-    <!-- 7. Monedas -->
+    <!-- 6. Monedas -->
     <section class="sec" id="s-monedas">
-      <div class="sec-h"><h2>Monedas de regalo</h2><p>Para agradecer a testers o a los primeros héroes</p></div>
+      <div class="sec-h"><h2>Monedas de regalo</h2></div>
       <div class="grid2">
         <div class="card">
           <label for="g_name" style="margin-top:0">Usuario del héroe (o «todos»)</label>
@@ -319,10 +313,27 @@
           <p style="margin-top:14px"><button id="g_send">🪙 Dar monedas</button></p>
           <div id="g_out" class="msg"></div>
         </div>
-        <div class="card">
-          <h3>Últimos regalos</h3>
-          <div class="scroll"><table><thead><tr><th>Cuándo</th><th>Héroe</th><th>Monedas</th><th>Motivo</th></tr></thead><tbody id="grants"></tbody></table></div>
-        </div>
+        <div class="card"><h3>Últimos regalos</h3><div id="grants"></div></div>
+      </div>
+    </section>
+
+    <!-- 7. Servidor: una línea si todo va bien; el detalle, plegado -->
+    <section class="sec" id="s-server">
+      <div class="sec-h"><h2>Servidor</h2></div>
+      <div class="card">
+        <div id="serverLine"></div>
+        <details id="serverBox"><summary>Ver el detalle</summary>
+          <div class="grid2" style="margin-top:14px">
+            <div id="meters" class="meters"></div>
+            <div>
+              <div id="forecast" class="forecast"></div>
+              <h3 style="margin-top:16px">Lo que más pesa</h3>
+              <div id="tables"></div>
+              <p class="hint" style="margin-top:12px">El tráfico de salida (5 GB al mes) no se puede leer desde aquí: míralo en
+                <a href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noopener">Supabase → Usage ↗</a>.</p>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
   </div>
@@ -339,7 +350,7 @@
   const when = (iso) => new Date(iso).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const fmt = (n) => Number(n).toLocaleString('es');
   const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
-  const REASONS = { tester: 'Probar', founder: 'Primeros', gift: 'Regalo' };
+  const REASONS = { tester: 'Probar', founder: 'Primeros', gift: 'Regalo', referral: 'Invitó a alguien', referral_welcome: 'Bienvenida' };
   // Los hitos del plan de lanzamiento (docs/plan-lanzamiento.md).
   const GOALS = [
     { name: 'Lanzamiento suave', weekly: 100, ret: 12 },
@@ -348,6 +359,17 @@
   ];
   // Plan gratis de Supabase (nov 2026).
   const LIMITS = { db: 500 * 1024 * 1024, mau: 50000, live: 200 };
+  // Ninguna lista crece sin permiso: los primeros `n` renglones y un botón para ver el resto.
+  function list(el, rows, n, wrap) {
+    const draw = (all) => {
+      const rest = rows.length - n;
+      el.innerHTML = wrap((all ? rows : rows.slice(0, n)).join('')) + (rest > 0 ? `<button class="more">${all ? 'Ver menos' : `Ver ${rest} más`}</button>` : '');
+      const b = el.querySelector('.more');
+      if (b) b.onclick = () => draw(!all);
+    };
+    draw(false);
+  }
+  const table = (head) => (body) => `<div class="scroll"><table class="num-r"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
   const needs = (n) => `<p>Falta pegar la migración ${n} en Supabase (SQL Editor).</p>`;
 
   async function start() {
@@ -362,9 +384,9 @@
 
   async function load() {
     $('reload').disabled = true;
-    const [m, g, e, h, u, s, r] = await Promise.all([
-      db.rpc('admin_metrics'), db.rpc('admin_recent_grants', { p_limit: 15 }), db.rpc('admin_error_versions', { p_limit: 200 }),
-      db.rpc('admin_daily_history', { p_days: 30 }), db.rpc('admin_usage'), db.rpc('admin_storage'), db.rpc('admin_gremio_reports', { p_limit: 30 }),
+    const [m, g, i, a, h, u, s, ps] = await Promise.all([
+      db.rpc('admin_metrics'), db.rpc('admin_recent_grants', { p_limit: 30 }), db.rpc('admin_inbox'), db.rpc('admin_accounts'),
+      db.rpc('admin_daily_history', { p_days: 30 }), db.rpc('admin_usage'), db.rpc('admin_storage'), db.rpc('admin_path_starts'),
     ]);
     $('reload').disabled = false;
     if (m.error) return say($('loadMsg'), 'No se pudieron leer las métricas: ' + m.error.message, false);
@@ -376,73 +398,166 @@
 
     $('m_opened').textContent = fmt(x.opened7);
     $('m_did').textContent = fmt(x.did7);
+    $('m_new').textContent = fmt(x.new7);
+    $('m_new_d').textContent = `${fmt(x.accounts)} en total`;
     $('m_ret').textContent = ret == null ? '—' : fmt(ret) + ' %';
     $('m_ret_d').textContent = x.cohort30 ? `${x.retained30} de ${plural(x.cohort30, 'cuenta', 'cuentas')}` : 'Aún sin datos';
-    $('m_new').textContent = fmt(x.new7);
-    $('m_acc').textContent = fmt(x.accounts);
-    $('m_gld').textContent = fmt(x.guilds);
-    $('m_fr').textContent = fmt(x.friendships);
-    $('m_err').textContent = fmt(x.errors7 ?? 0);
 
+    renderInbox(i, st);
     renderGoals(x, ret);
+    renderAccounts(a.error ? null : a.data);
     renderDaily(hist, x);
     renderWeeks(x.weeks);
-    renderUsage(u.error ? null : u.data);
-    renderServer(st);
-    renderErrors(e.error ? null : e.data ?? []);
-    renderReports(r.error ? null : r.data ?? []);
+    renderUsage(u.error ? null : u.data, x);
+    renderPathStarts(ps.error ? null : ps.data ?? []);
     renderGrants(g.data ?? []);
-    renderStory(x, hist, st);
+    renderServer(st);
+    renderStory(x, hist);
     $('stamp').textContent = 'Actualizado ' + new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
   }
 
   // ── La frase de arriba: lo esencial para leer de un vistazo ──
-  function renderStory(x, hist, st) {
+  function renderStory(x, hist) {
     const week = hist && hist.find((r) => daysAgo(r.day) === 7);
     const d = week ? x.opened7 - week.opened7 : null;
-    const trend = d == null ? '' : d > 0 ? ` (<b>${d} más</b> que hace una semana)` : d < 0 ? ` (${-d} menos que hace una semana)` : ' (igual que hace una semana)';
+    const trend = d == null ? '' : d > 0 ? `, <b>${fmt(d)} más</b> que hace una semana` : d < 0 ? `, ${fmt(-d)} menos que hace una semana` : ', igual que hace una semana';
     const next = GOALS.find((g) => x.opened7 < g.weekly);
     const goal = next ? ` Para «${esc(next.name)}» faltan <b>${fmt(next.weekly - x.opened7)}</b>.` : ' ¡Todos los hitos de activos logrados!';
-    const server = st ? ` El servidor usa el <b>${fmt(pct(st.db_bytes, LIMITS.db))} %</b> de su espacio${pct(st.db_bytes, LIMITS.db) < 50 ? ': tranquilo' : ''}.` : '';
-    $('story').innerHTML = `Esta semana <b>${plural(x.opened7, 'persona abrió', 'personas abrieron')}</b> la app${trend} y ${fmt(x.did7)} hicieron algo.${goal}${server}`;
+    $('story').innerHTML = `Esta semana <b>${plural(x.opened7, 'persona abrió', 'personas abrieron')}</b> la app${trend}.${goal}`;
   }
 
-  // ── Hitos ──
+  // ── Para atender: reportes y errores juntos; lo atendido se aparta y vuelve solo si pasa otra vez (0073) ──
+  const GUILD_WHY = { name: 'nombre ofensivo', spam: 'spam o publicidad', other: 'otra cosa' };
+  function todoItem(o) {
+    const acts = [
+      o.close ? `<button class="ghost small" data-close="${esc(o.key)}" data-name="${esc(o.name)}">Cerrar gremio</button>` : '',
+      o.kind ? `<button class="ghost small" data-kind="${o.kind}" data-key="${esc(o.key)}" data-done="${o.handled ? '' : '1'}">${o.handled ? 'Volver a pendientes' : '✓ Atendido'}</button>` : '',
+    ].join('');
+    return `<div class="todo"><span class="ic" aria-hidden="true">${esc(o.icon)}</span><div class="tx"><div class="kind">${o.label}</div>
+      <div class="ttl${o.long ? ' clamp' : ''}">${esc(o.title)}</div><p class="meta">${o.meta}</p></div><div class="acts">${acts}</div></div>`;
+  }
+  function renderInbox(res, st) {
+    const items = [];
+    if (st && pct(st.db_bytes, LIMITS.db) >= 50) {
+      items.push({ icon: '💾', label: 'Servidor', title: `La base de datos va en el ${fmt(pct(st.db_bytes, LIMITS.db))} %`, meta: 'Más abajo, en Servidor, está cuándo se llenaría.' });
+    }
+    if (!res.error) {
+      const x = res.data;
+      for (const p of x.people) items.push({ ...p, kind: 'person', icon: '🙍', label: 'Persona reportada', title: p.name,
+        meta: `Nivel ${fmt(p.level)} · <b>${plural(p.reports, 'persona la reportó', 'personas la reportaron')}</b>${p.blocks ? ` y ${plural(p.blocks, 'la bloqueó', 'la bloquearon')}` : ''} · ${p.reasons.map(esc).join(', ')} · ${when(p.last_at)}` });
+      for (const g of x.guilds) items.push({ ...g, kind: 'gremio', icon: g.emoji, label: 'Gremio reportado', title: g.name, close: g.open && !g.handled,
+        meta: `${plural(g.members, 'miembro', 'miembros')} · <b>${plural(g.reports, 'persona lo reportó', 'personas lo reportaron')}</b> · ${g.reasons.map((k) => esc(GUILD_WHY[k] ?? k)).join(', ')} · ${when(g.last_at)}${g.open ? '' : ' · ya cerrado'}` });
+      for (const e of x.errors) items.push({ ...e, kind: 'error', icon: '🐞', label: 'Error en la app', title: e.message, long: true,
+        meta: `<b>${plural(e.times, 'vez', 'veces')}</b>${e.people ? ` a ${plural(e.people, 'cuenta', 'cuentas')}` : ' sin cuenta iniciada'} · ${esc(e.screen || 'sin pantalla')} · versión ${esc(e.app_version)} · ${when(e.last_at)}` });
+    }
+    const todo = items.filter((o) => !o.handled);
+    const done = items.filter((o) => o.handled);
+    $('todoCount').hidden = !todo.length;
+    $('todoCount').textContent = todo.length;
+    if (res.error) $('todo').innerHTML = res.error.code === 'PGRST202' ? needs('0073') : `<p>No se pudo leer: ${esc(res.error.message)}</p>`;
+    else if (!todo.length) $('todo').innerHTML = '<p class="ok-big">✓ Nada pendiente: sin reportes ni errores nuevos</p>';
+    else list($('todo'), todo.map(todoItem), 5, (b) => b);
+    $('doneBox').hidden = !done.length;
+    $('doneSum').textContent = `Ya atendidos (${done.length})`;
+    list($('done'), done.map(todoItem), 5, (b) => b);
+  }
+  // Un solo escucha para toda la sección: los renglones se vuelven a dibujar al ver más o al atender.
+  $('s-atender').onclick = async (ev) => {
+    const long = ev.target.closest('.clamp');
+    if (long) return long.classList.toggle('open');
+    const b = ev.target.closest('button[data-kind], button[data-close]');
+    if (!b) return;
+    if (b.dataset.close && !confirm(`¿Cerrar «${b.dataset.name}»? Deja de salir en Descubrir y se borran sus solicitudes pendientes. Sus miembros siguen dentro.`)) return;
+    b.disabled = true;
+    const { error } = b.dataset.close
+      ? await db.rpc('admin_close_gremio', { p_gremio: b.dataset.close })
+      : await db.rpc('admin_mark_handled', { p_kind: b.dataset.kind, p_key: b.dataset.key, p_done: b.dataset.done === '1' });
+    if (error) { b.disabled = false; return say($('loadMsg'), 'No se pudo: ' + error.message, false); }
+    load();
+  };
+
+  // ── Hitos: solo el que sigue; los demás, plegados ──
   function renderGoals(x, ret) {
-    $('goals').innerHTML = GOALS.map((goal, i) => {
-      const p = Math.min(100, Math.round((100 * x.opened7) / goal.weekly));
+    const card = (goal, i) => {
       const left = Math.max(0, goal.weekly - x.opened7);
-      const retOk = goal.ret != null && ret != null && ret >= goal.ret;
-      const done = left === 0 && (goal.ret == null || retOk);
-      return `<div class="goal${done ? ' done' : ''}">
-        <span class="step">Hito ${i + 1}${done ? ' · ✓ logrado' : ''}</span>
-        <span class="name">${esc(goal.name)}</span>
-        <div class="row check"><span>Activos por semana</span><span><b>${fmt(x.opened7)}</b> / ${fmt(goal.weekly)}</span></div>
-        <div class="bar"><i style="width:${p}%"></i></div>
-        <span class="hint">${left === 0 ? '✓ Logrado' : `Faltan ${fmt(left)}`}</span>
-        ${goal.ret != null ? `<div class="row check"><span>Se quedan al mes</span><span>${ret == null ? 'sin datos' : `<b>${fmt(ret)} %</b>`} / ${goal.ret} % ${retOk ? '✓' : ''}</span></div>` : ''}
-      </div>`;
-    }).join('');
+      const retOk = goal.ret == null || (ret != null && ret >= goal.ret);
+      return { done: left === 0 && retOk, html: `<div class="goal"><span class="step">Hito ${i + 1}</span><span class="name">${esc(goal.name)}</span>
+        <div class="row check"><span>Activos por semana</span><span><b>${fmt(x.opened7)}</b> de ${fmt(goal.weekly)}</span></div>
+        <div class="bar"><i style="width:${Math.min(100, Math.round((100 * x.opened7) / goal.weekly))}%"></i></div>
+        ${goal.ret != null ? `<div class="row check"><span>Se quedan al mes</span><span>${ret == null ? 'sin datos' : `<b>${fmt(ret)} %</b>`}, meta ${goal.ret} %${ret != null && retOk ? ' ✓' : ''}</span></div>` : ''}</div>` };
+    };
+    const all = GOALS.map(card);
+    const next = all.findIndex((c) => !c.done);
+    const rest = all.filter((_, i) => i !== next);
+    $('goals').innerHTML = (next < 0 ? '' : all[next].html)
+      + `<details><summary>${next < 0 ? 'Todos los hitos logrados' : 'Los otros hitos'}</summary><div class="goals" style="margin-top:12px">${rest.map((c) => c.html).join('')}</div></details>`;
   }
 
-  // ── Activos día a día: barras doradas (abrieron) y moradas (hicieron algo) de los últimos 30 días ──
+  // ── Cuentas: en qué paso se quedan las nuevas y cuántas siguen viniendo (0073) ──
+  function renderAccounts(a) {
+    if (!a) { $('steps').innerHTML = $('presence').innerHTML = needs('0073'); return; }
+    const s = a.steps;
+    const steps = [['Crearon la cuenta', s.created], ['Crearon su héroe', s.hero], ['Hicieron algo', s.did], ['Volvieron otro día', s.back]];
+    if (!s.created) $('steps').innerHTML = '<p>No hay cuentas nuevas en los últimos 30 días.</p>';
+    else {
+      // El paso donde más gente se queda, dicho en palabras.
+      const worst = [1, 2, 3].reduce((w, k) => (steps[k - 1][1] - steps[k][1] > steps[w - 1][1] - steps[w][1] ? k : w), 1);
+      const lost = steps[worst - 1][1] - steps[worst][1];
+      const WHERE = { 1: 'no llegaron a crear su héroe', 2: 'crearon su héroe y no hicieron nada más', 3: 'no volvieron otro día' };
+      $('steps').innerHTML = steps.map(([label, n]) => `<div class="step-r"><span>${label}</span><span><b>${fmt(n)}</b> · ${Math.round((100 * n) / s.created)} %</span><div class="bar"><i style="width:${(100 * n) / s.created}%"></i></div></div>`).join('')
+        + (lost ? `<p>Donde más se van: <b style="color:var(--text)">${fmt(lost)}</b> ${WHERE[worst]}.</p>` : '')
+        + '<p class="hint">Cuentas creadas en los últimos 30 días, sin las de hoy.</p>';
+    }
+    const p = a.presence;
+    const parts = [['Vinieron esta semana', p.week, '#e2b65c'], ['Hace 1 a 4 semanas que no vienen', p.month, '#96702f'], ['Más de un mes sin venir', p.gone, '#5a5088']];
+    const total = p.week + p.month + p.gone;
+    $('presence').innerHTML = `<div class="stack" aria-hidden="true">${parts.filter((x) => x[1]).map(([, n, c]) => `<i style="flex:${n};background:${c}"></i>`).join('')}</div>`
+      + parts.map(([label, n, c]) => `<div class="who"><span><i style="background:${c}"></i>${label}</span><b>${fmt(n)}</b></div>`).join('')
+      + `<p class="hint">De ${plural(total, 'cuenta', 'cuentas')} en total.</p>`;
+  }
+
+  // ── Activos día a día: dos líneas y, al pasar el dedo o el mouse, los números de ese día ──
+  function spark(id, values) {
+    if (values.length < 2) { $(id).innerHTML = ''; return; }
+    const lo = Math.min(...values), hi = Math.max(...values), y = (v) => (hi === lo ? 14 : 26 - (24 * (v - lo)) / (hi - lo));
+    $(id).innerHTML = `<svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--c1)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" points="${values.map((v, i) => `${(100 * i) / (values.length - 1)},${y(v)}`).join(' ')}"/></svg>`;
+  }
   function renderDaily(rows, x) {
     if (!rows) { $('daily').innerHTML = needs('0044'); return; }
     const week = rows.find((r) => daysAgo(r.day) === 7);
     delta('m_opened_d', x.opened7, week && week.opened7);
     delta('m_did_d', x.did7, week && week.did7);
-    if (rows.length < 2) {
-      $('daily').innerHTML = `<p>Se guarda una foto de los totales cada día y la gráfica se va llenando sola${rows.length ? ` (hoy: ${fmt(rows[0].opened1)} abrieron la app y ${fmt(rows[0].did1)} hicieron algo)` : ''}. Mañana ya hay dos días para comparar.</p>`;
-      return;
-    }
+    spark('sp_opened', rows.map((r) => r.opened7));
+    spark('sp_did', rows.map((r) => r.did7));
+    if (rows.length < 2) { $('daily').innerHTML = '<p>Se guarda una foto de los totales cada día. Mañana ya hay dos para comparar.</p>'; return; }
+    const W = Math.max(260, $('daily').clientWidth), H = 170, L = 26, R = 8, T = 10, B = 22;
     const max = niceMax(Math.max(1, ...rows.map((r) => Math.max(r.opened1, r.did1))));
-    const h = (n) => Math.round((100 * n) / max);
-    $('daily').innerHTML = `<div class="chart">
-        <div class="gl" style="top:0"><span>${fmt(max)}</span></div><div class="gl" style="top:50%"><span>${fmt(max / 2)}</span></div>
-        <div class="cols">${rows.map((r) => `<div title="${esc(fmtDay(r.day))}: ${r.opened1} abrieron · ${r.did1} hicieron algo"><i style="height:${h(r.opened1)}%"></i><i class="v" style="height:${h(r.did1)}%"></i></div>`).join('')}</div>
-      </div>
-      <div class="axis"><span>${esc(fmtDay(rows[0].day))}</span><span>${esc(fmtDay(rows[rows.length - 1].day))}</span></div>
-      <div class="legend"><span><b style="background:var(--gold)"></b>Abrieron la app ese día</span><span><b style="background:var(--violet)"></b>Hicieron algo ese día</span></div>`;
+    const X = (i) => L + ((W - L - R) * i) / (rows.length - 1);
+    const Y = (n) => T + (H - T - B) * (1 - n / max);
+    const line = (k, c) => `<polyline fill="none" stroke="var(${c})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${rows.map((r, i) => `${X(i)},${Y(r[k])}`).join(' ')}"/>`;
+    const last = rows[rows.length - 1];
+    $('daily').innerHTML = `<div class="plot"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Del ${esc(fmtDay(rows[0].day))} al ${esc(fmtDay(last.day))}. El último día abrieron la app ${last.opened1} e hicieron algo ${last.did1}.">
+        ${[0, max / 2, max].map((n) => `<line x1="${L}" x2="${W - R}" y1="${Y(n)}" y2="${Y(n)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(n) + 4}" text-anchor="end">${fmt(n)}</text>`).join('')}
+        <text x="${L}" y="${H - 4}">${esc(fmtDay(rows[0].day))}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${esc(fmtDay(last.day))}</text>
+        ${line('did1', '--c2')}${line('opened1', '--c1')}
+        <g class="hov" visibility="hidden"><line y1="${T}" y2="${H - B}" stroke="var(--line2)"/><circle r="4.5" fill="var(--c2)" stroke="var(--card)" stroke-width="2"/><circle r="4.5" fill="var(--c1)" stroke="var(--card)" stroke-width="2"/></g>
+      </svg><div class="tip" hidden></div></div>
+      <div class="legend"><span><i style="background:var(--c1)"></i>Abrieron la app</span><span><i style="background:var(--c2)"></i>Hicieron algo</span></div>`;
+    const plot = $('daily').querySelector('.plot'), svg = plot.querySelector('svg'), hov = plot.querySelector('.hov'), tip = plot.querySelector('.tip');
+    plot.onpointermove = plot.onpointerdown = (ev) => {
+      const box = svg.getBoundingClientRect();
+      const scale = Math.min(box.width / W, box.height / H), off = (box.width - W * scale) / 2; // el svg se centra sin deformarse
+      const i = Math.max(0, Math.min(rows.length - 1, Math.round((((ev.clientX - box.left - off) / scale - L) / (W - L - R)) * (rows.length - 1))));
+      const r = rows[i], [v, c2, c1] = hov.children;
+      v.setAttribute('x1', X(i)); v.setAttribute('x2', X(i));
+      c2.setAttribute('cx', X(i)); c2.setAttribute('cy', Y(r.did1)); c1.setAttribute('cx', X(i)); c1.setAttribute('cy', Y(r.opened1));
+      hov.setAttribute('visibility', 'visible');
+      tip.hidden = false;
+      tip.innerHTML = `${esc(fmtDay(r.day))}<br><b>${fmt(r.opened1)}</b> abrieron<br><b>${fmt(r.did1)}</b> hicieron algo`;
+      const px = off + X(i) * scale;
+      tip.style.left = (px + 12 + tip.offsetWidth > box.width ? px - 12 - tip.offsetWidth : px + 12) + 'px';
+    };
+    plot.onpointerleave = () => { hov.setAttribute('visibility', 'hidden'); tip.hidden = true; };
   }
   const niceMax = (n) => { const p = 10 ** Math.floor(Math.log10(n)); for (const k of [1, 2, 5, 10]) if (k * p >= n) return Math.max(2, k * p); return n; };
   const daysAgo = (day) => Math.round((Date.now() - new Date(day + 'T12:00:00').getTime()) / 864e5);
@@ -458,22 +573,24 @@
   function renderWeeks(weeks) {
     const max = Math.max(1, ...weeks.map((w) => w.new));
     $('weeks').innerHTML = weeks.length
-      ? weeks.map((w) => `<div><small class="n">${w.new}</small><em style="height:${Math.round((100 * w.new) / max)}%"></em><small>${esc(fmtDay(w.week))}</small></div>`).join('')
+      ? weeks.map((w) => `<div><small class="n">${w.new}</small><em style="height:${Math.round((95 * w.new) / max)}px;flex:none"></em><small>${esc(fmtDay(w.week))}</small></div>`).join('')
       : '<p>Aún no hay cuentas nuevas en estas semanas.</p>';
   }
 
-  // ── Qué se usa ──
+  // ── Qué se usa: lo que nadie usó en dos semanas va en una sola línea ──
   const USAGE = [
-    ['teams', '👥 Misiones en equipo creadas'], ['guilds', '🏰 Gremios nuevos'], ['shared', '📣 Logros compartidos'],
-    ['cheers', '🔥 Reacciones y celebraciones'], ['blessings', '✨ Celebraciones con XP'], ['gifts', '🎁 Regalos entre amigos'],
+    ['teams', '👥 Misiones en equipo'], ['guilds', '🏰 Gremios nuevos'], ['shared', '📣 Logros compartidos'],
+    ['cheers', '🔥 Reacciones'], ['blessings', '✨ Celebraciones con XP'], ['gifts', '🎁 Regalos entre amigos'],
   ];
-  function renderUsage(u) {
-    if (!u) { $('usage').innerHTML = `<tr><td colspan="3">${needs('0044')}</td></tr>`; return; }
-    $('usage').innerHTML = USAGE.map(([k, label]) => {
-      const [now, before] = u[k] ?? [0, 0];
-      const arrow = now > before ? ' <span style="color:var(--good)">▲</span>' : now < before ? ' <span style="color:var(--bad)">▼</span>' : '';
-      return `<tr><td>${label}</td><td><b>${fmt(now)}</b>${arrow}</td><td>${fmt(before)}</td></tr>`;
-    }).join('');
+  function renderUsage(u, x) {
+    if (!u) { $('usage').innerHTML = needs('0044'); return; }
+    const all = USAGE.map(([k, label]) => [label, ...(u[k] ?? [0, 0])]);
+    const used = all.filter(([, now, before]) => now || before).sort((a, b) => b[1] - a[1]);
+    const idle = all.filter(([, now, before]) => !now && !before).map(([label]) => label.replace(/^\S+ /, ''));
+    const arrow = (now, before) => (now > before ? ' <span style="color:var(--good)">▲</span>' : now < before ? ' <span style="color:var(--bad)">▼</span>' : '');
+    $('usage').innerHTML = (used.length ? table(['', 'Esta', 'Anterior'])(used.map(([label, now, before]) => `<tr><td>${label}</td><td><b>${fmt(now)}</b>${arrow(now, before)}</td><td>${fmt(before)}</td></tr>`).join('')) : '')
+      + (idle.length ? `<p>Sin uso en dos semanas: ${idle.join(', ')}.</p>` : '')
+      + `<p class="hint">Hoy hay ${plural(x.guilds, 'gremio activo', 'gremios activos')} y ${plural(x.friendships, 'amistad', 'amistades')}.</p>`;
   }
 
   // ── Servidor: medidores del plan gratis, pronóstico y lo que más pesa ──
@@ -488,14 +605,17 @@
       <div class="bar ${cls}"><i style="width:${Math.max(1, Math.min(100, p))}%"></i></div><span class="hint">${hint}</span></div>`;
   }
   function renderServer(st) {
-    if (!st) { $('meters').innerHTML = needs('0046'); $('forecast').innerHTML = needs('0046'); $('tablesBox').hidden = true; return; }
-    $('tablesBox').hidden = false;
+    $('serverBox').hidden = !st;
+    if (!st) { $('serverLine').innerHTML = needs('0046'); return; }
+    const top = Math.max(pct(st.db_bytes, LIMITS.db), pct(st.mau, LIMITS.mau), pct(st.live1h, LIMITS.live));
+    const [cls, word] = level(top);
+    $('serverLine').innerHTML = `<div class="row"><span>Usa <b>${mb(st.db_bytes)}</b> de los 500 MB del plan gratis (${fmt(pct(st.db_bytes, LIMITS.db))} %).</span><span class="pill ${cls}">${word}</span></div>`;
     $('meters').innerHTML =
       meter('💾 Base de datos', st.db_bytes, LIMITS.db, mb(st.db_bytes), '500 MB', 'Todo lo guardado en el servidor: cuentas, amigos, equipos, copias en la nube. Si se llena, deja de escribir.')
       + meter('👤 Usuarios del mes', st.mau, LIMITS.mau, fmt(st.mau), '50.000', 'Cuentas que usaron la app en los últimos 30 días.')
       + meter('📡 Conexiones en vivo', st.live1h, LIMITS.live, fmt(st.live1h), '200 a la vez', 'Con la app abierta en la última hora (aprox.; cada una mantiene una conexión en vivo).');
     $('forecast').innerHTML = forecast(st);
-    $('tables').innerHTML = st.tables.map((t) => `<tr><td>${esc(t.name)}</td><td>${fmt(t.rows)}</td><td>${mb(t.bytes)}</td></tr>`).join('');
+    list($('tables'), st.tables.map((t) => `<tr><td>${esc(t.name)}</td><td>${fmt(t.rows)}</td><td>${mb(t.bytes)}</td></tr>`), 3, table(['Tabla', 'Filas', 'Tamaño']));
   }
   function forecast(st) {
     const hs = st.history;
@@ -513,46 +633,17 @@
     return `Crece unos <b>${mb(perDay * 7)} por semana</b>. A este ritmo, la base de datos se llenaría en ${when2}. Con más usuarios crece más rápido: se recalcula cada día.`;
   }
 
-  // ── Errores por versión: la más nueva a la vista; las anteriores plegadas (suelen ser cosas ya arregladas) ──
-  const verKey = (v) => (String(v).match(/\d+/g) ?? []).map(Number).reduce((a, n) => a * 1000 + n, 0);
-  function errorTable(rows) {
-    return `<div class="scroll"><table><thead><tr><th>Veces</th><th>Mensaje</th><th class="err-screen">Pantalla</th><th>Último</th></tr></thead><tbody>${rows
-      .map((r) => `<tr><td><b>${r.times}</b></td><td>${esc(r.message)}</td><td class="err-screen">${esc(r.screen)}</td><td>${when(r.last_at)}</td></tr>`).join('')}</tbody></table></div>`;
-  }
-  function renderErrors(rows) {
-    if (!rows) { $('errors').innerHTML = needs('0044'); return; }
-    if (!rows.length) { $('errors').innerHTML = '<p class="ok-big">✓ Sin errores esta semana</p>'; return; }
-    const byVer = new Map();
-    for (const r of rows) byVer.set(r.app_version, [...(byVer.get(r.app_version) ?? []), r]);
-    const vers = [...byVer.keys()].sort((a, b) => verKey(b) - verKey(a));
-    const sorted = (v) => byVer.get(v).sort((a, b) => b.times - a.times);
-    const [newest, ...older] = vers;
-    const olderCount = older.reduce((n, v) => n + byVer.get(v).reduce((t, r) => t + Number(r.times), 0), 0);
-    $('errors').innerHTML = `<p class="ver" style="margin-top:0">Versión <b>${esc(newest)}</b> · la más nueva con errores: estos son los que importan</p>${errorTable(sorted(newest))}`
-      + (older.length ? `<details><summary>De versiones anteriores (${olderCount}) · probablemente ya arreglados</summary>${older.map((v) => `<p class="ver">Versión <b>${esc(v)}</b></p>${errorTable(sorted(v))}`).join('')}</details>` : '');
-  }
-
-  // ── Gremios reportados: nombre, cuántos reportes y por qué; cerrar lo saca de Descubrir ──
-  const REPORT_WHY = { name: 'nombre ofensivo', spam: 'spam o publicidad', other: 'otra cosa' };
-  function renderReports(rows) {
-    if (!rows) { $('reports').innerHTML = needs('0048'); return; }
-    if (!rows.length) { $('reports').innerHTML = '<p class="ok-big">✓ Ningún gremio reportado</p>'; return; }
-    $('reports').innerHTML = `<div class="scroll"><table><thead><tr><th>Gremio</th><th>Reportes</th><th>Por qué</th><th>Último</th><th></th></tr></thead><tbody>${rows
-      .map((x) => `<tr><td>${esc(x.emoji)} <b>${esc(x.name)}</b><br><small>${plural(x.members, 'miembro', 'miembros')}</small></td><td><b>${x.reports}</b></td><td>${(x.reasons ?? []).map((k) => esc(REPORT_WHY[k] ?? k)).join(', ')}</td><td>${when(x.last_at)}</td>`
-        + `<td>${x.open ? `<button class="ghost" data-close="${esc(x.gremio_id)}" data-name="${esc(x.name)}">Cerrar</button>` : '<small>Ya cerrado</small>'}</td></tr>`).join('')}</tbody></table></div>`;
-    for (const b of $('reports').querySelectorAll('[data-close]')) {
-      b.onclick = async () => {
-        if (!confirm(`¿Cerrar «${b.dataset.name}»? Deja de salir en Descubrir y se borran sus solicitudes pendientes. Sus miembros siguen dentro.`)) return;
-        b.disabled = true;
-        const { error } = await db.rpc('admin_close_gremio', { p_gremio: b.dataset.close });
-        if (error) { b.disabled = false; alert('No se pudo: ' + error.message); return; }
-        load();
-      };
-    }
+  // ── Caminos empezados (0063): solo conteos por camino ──
+  const PATH_NAMES = {"heroe-nuevo": "🎆 Año nuevo, héroe nuevo", "ano-nuevo": "🎆 Año nuevo, héroe nuevo", "reto-100": "👊 El reto de los 100", "despertar": "🌅 Despertar del guerrero", "lector": "📚 Lector constante", "estudio": "🎓 Estudio enfocado", "calma": "🧘 Mente en calma", "sueno": "🌙 Sueño de héroe", "bolsillo": "💰 Bolsillo sano", "hogar": "🏡 Hogar sereno", "lazos": "💛 Lazos que importan", "idioma": "🗺️ Un idioma en 30 días", "creador": "🎨 Creador constante", "trial-warrior": "⚔️ Prueba del campeón", "trial-mage": "🔮 Prueba arcana", "trial-healer": "🌟 Prueba de la luz", "trial-explorer": "🧭 Prueba del cartógrafo"};
+  function renderPathStarts(rows) {
+    if (!rows) { $('pathStarts').innerHTML = needs('0063'); return; }
+    if (!rows.length) { $('pathStarts').innerHTML = '<p>Aún nadie empezó un camino desde que se cuenta.</p>'; return; }
+    list($('pathStarts'), rows.map((x) => `<tr><td>${esc(PATH_NAMES[x.path_id] ?? x.path_id)}</td><td><b>${fmt(x.month)}</b></td><td>${fmt(x.total)}</td></tr>`), 5, table(['Camino', '30 días', 'Siempre']));
   }
 
   function renderGrants(rows) {
-    $('grants').innerHTML = rows.map((r) => `<tr><td>${when(r.created_at)}</td><td>${esc(r.hero)}</td><td>🪙 ${fmt(r.coins)}</td><td>${esc(REASONS[r.reason] ?? r.reason)}${r.message ? '<br><small>' + esc(r.message) + '</small>' : ''}</td></tr>`).join('') || '<tr><td colspan="4">Ninguno todavía.</td></tr>';
+    if (!rows.length) { $('grants').innerHTML = '<p>Ninguno todavía.</p>'; return; }
+    list($('grants'), rows.map((r) => `<div class="who"><span><b>${esc(r.hero)}</b> · ${esc(REASONS[r.reason] ?? r.reason)}<br><small>${when(r.created_at)}${r.message ? ' · ' + esc(r.message) : ''}</small></span><b>🪙 ${fmt(r.coins)}</b></div>`), 5, (b) => b);
   }
 
   // Entrar
