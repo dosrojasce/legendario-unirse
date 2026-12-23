@@ -21,7 +21,7 @@
   a.btn, button { display: block; width: 100%; padding: 15px; border-radius: 999px; border: 2px solid var(--gold); background: var(--gold);
                   color: #241a05; font-weight: 800; font-size: 17px; text-decoration: none; margin-top: 12px; cursor: pointer; }
   a.ghost, button.ghost { background: transparent; color: var(--gold); }
-  .hide { display: none; }
+  .hide { display: none !important; }
   small { color: var(--soft); display: block; margin-top: 14px; }
 </style>
 </head>
@@ -32,18 +32,21 @@
   <div id="ok">
     <p id="what">Te invitaron a una <b>misión en equipo</b>.</p>
     <a class="btn" id="open" href="#">Abrir en la app</a>
-    <div class="card">
+    <div class="card" id="noapp">
+      <p id="noapptext">¿Aún no tienes Legendario? Instálala gratis y luego vuelve a esta página para abrir tu invitación.</p>
+      <a class="btn" id="play" href="https://play.google.com/store/apps/details?id=com.legendario.app">Instalar desde Google Play</a>
+    </div>
+    <div class="card" id="codecard">
       <p>¿No se abrió? En la app, ve a <b>Amigos</b> y pega este código:</p>
       <div class="code" id="code"></div>
       <button class="ghost" id="copy">Copiar código</button>
-    </div>
-    <div class="card" id="noapp">
-      <p>¿Aún no tienes Legendario? Pídele a quien te invitó el enlace para instalarla en Android.</p>
     </div>
     <small id="how">Al abrirla verás la misión y quién te invita. Tú pides unirte y esa persona decide. Nadie ve tus otras misiones.</small>
   </div>
   <div id="bad" class="hide card">
     <p>Este enlace no está completo. Pídele a quien te invitó que te lo vuelva a enviar.</p>
+    <p>Mientras tanto, puedes instalar Legendario en tu Android.</p>
+    <a class="btn" href="https://play.google.com/store/apps/details?id=com.legendario.app">Instalar desde Google Play</a>
   </div>
 </main>
 <script>
@@ -65,7 +68,20 @@
     document.getElementById('open').href = isAndroid
       ? 'intent://join/' + code + '#Intent;scheme=legendario;package=com.legendario.app;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end'
       : 'legendario://join/' + code;
-    if (new URLSearchParams(location.search).get('sinapp')) document.getElementById('noapp').scrollIntoView();
+    if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+      // En iPhone no hay app que abrir ni que instalar: se dice claro en vez de dejar botones que no hacen nada.
+      document.getElementById('open').classList.add('hide');
+      document.getElementById('play').classList.add('hide');
+      document.getElementById('codecard').classList.add('hide');
+      document.getElementById('noapptext').textContent = 'Por ahora Legendario solo está para Android. Abre este enlace desde un celular Android para aceptar la invitación.';
+    } else if (new URLSearchParams(location.search).get('sinapp')) {
+      // Volvió porque no la tiene: instalar pasa a ser lo primero, y abrir queda debajo para cuando regrese.
+      var open = document.getElementById('open');
+      document.getElementById('noapp').after(open);
+      open.classList.add('ghost');
+      open.textContent = 'Ya la instalé, abrir invitación';
+      document.getElementById('noapptext').textContent = 'Parece que aún no tienes Legendario. Instálala gratis y luego vuelve a esta página para abrir tu invitación.';
+    }
     document.getElementById('copy').onclick = function () {
       navigator.clipboard && navigator.clipboard.writeText(code);
       this.textContent = '¡Copiado!';
