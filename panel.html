@@ -548,12 +548,12 @@
   const split = (parts) => `<div class="stack" aria-hidden="true">${parts.filter((x) => x[1]).map(([, n, c]) => `<i style="flex:${n};background:${c}"></i>`).join('')}</div>`
       + parts.map(([label, n, c]) => `<div class="who"><span><i style="background:${c}"></i>${label}</span><b>${fmt(n)}</b></div>`).join('');
 
-  // ── Se dejan encontrar en Héroes del reino (0090). Viene apagado: «no aparecen» no quiere decir que dijeran que no ──
+  // ── Se dejan encontrar en Héroes del reino (0090). Es cómo está la opción, no lo que dijeron: muchos la dejan como viene (apagada; con el PR 124, encendida en cuentas nuevas) ──
   function renderFindable(f) {
     if (!f) { $('findable').innerHTML = needs('0090'); return; }
     const total = f.yes + f.no;
     $('findable').innerHTML = split([['Sí, los pueden encontrar', f.yes, '#e2b65c'], ['No aparecen', f.no, '#5a5088']])
-      + `<p class="hint">${total ? `El ${Math.round((100 * f.yes) / total)} % de ${plural(total, 'héroe', 'héroes')}. ` : ''}La opción viene apagada: en «No aparecen» también está quien nunca la tocó.</p>`;
+      + `<p class="hint">${total ? `El ${Math.round((100 * f.yes) / total)} % de ${plural(total, 'héroe', 'héroes')}. ` : ''}Es cómo está la opción hoy: varios la dejan como viene, sin tocarla.</p>`;
   }
 
   // ── Activos día a día: dos líneas y, al pasar el dedo o el mouse, los números de ese día ──
