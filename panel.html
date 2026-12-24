@@ -163,6 +163,7 @@
            color: #241a05; font: 800 14px Nunito, system-ui, sans-serif; cursor: pointer; }
   button.ghost { background: transparent; color: var(--gold2); }
   button.small { padding: 6px 12px; font-size: 13px; }
+  .btn-go { font-weight: 700; font-size: 13px; padding: 6px 4px; white-space: nowrap; }
   button.more { margin-top: 10px; border-color: var(--line2); background: transparent; color: var(--gold2); padding: 7px 14px; font-size: 13px; }
   button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--gold2); outline-offset: 2px; }
   button:disabled { opacity: .5; cursor: default; }
@@ -240,7 +241,7 @@
   <div id="dash" hidden>
     <nav class="jump" aria-label="Secciones">
       <a href="#s-atender">Para atender</a><a href="#s-semana">Esta semana</a><a href="#s-cuentas">Cuentas</a><a href="#s-crece">Crecimiento</a>
-      <a href="#s-uso">Qué se usa</a><a href="#s-monedas">Monedas</a><a href="#s-server">Servidor</a>
+      <a href="#s-uso">Qué se usa</a><a href="#s-retos">Retos</a><a href="#s-monedas">Monedas</a><a href="#s-server">Servidor</a>
     </nav>
 
     <div id="story" class="story">Cargando…</div>
@@ -290,6 +291,22 @@
       <div class="grid2">
         <div class="card"><h3>Esta semana y la anterior</h3><div id="usage"></div><div id="widgets"></div></div>
         <div class="card"><h3>Misiones listas más empezadas</h3><div id="pathStarts"></div></div>
+      </div>
+    </section>
+
+    <!-- 6c. Retos: lo reportado primero, y quién puede crear -->
+    <section class="sec" id="s-retos">
+      <div class="sec-h"><h2>Retos</h2><p>Lo oculto espera tu revisión. Un reto se oculta con 3 personas distintas; un video, con la primera.</p></div>
+      <div class="card"><h3>🎬 Videos reportados</h3><div id="chProofs"></div></div>
+      <div class="card" style="margin-top:14px"><h3>🚩 Retos publicados</h3><div id="chList"></div></div>
+      <div class="card" style="margin-top:14px">
+        <h3>👑 Creadores</h3>
+        <p class="hint">Cualquiera crea su gremio de retos con nivel 10 y 30 días de cuenta. Aquí das paso directo a quien invites, le subes el tope o le quitas el permiso a alguien.</p>
+        <label for="c_name">Usuario del héroe</label><input id="c_name" placeholder="Laura">
+        <label for="c_max">Tope de personas</label><input id="c_max" type="number" min="50" max="20000" value="500">
+        <p style="margin-top:14px"><button id="c_ok">Dar paso directo</button> <button id="c_no" class="ghost">Quitar permiso</button></p>
+        <div id="c_out" class="msg"></div>
+        <div id="chCreators"></div>
       </div>
     </section>
 
@@ -384,10 +401,11 @@
 
   async function load() {
     $('reload').disabled = true;
-    const [m, g, i, a, h, u, s, ps, w] = await Promise.all([
+    const [m, g, i, a, h, u, s, ps, w, ch, cp, cc] = await Promise.all([
       db.rpc('admin_metrics'), db.rpc('admin_recent_grants', { p_limit: 30 }), db.rpc('admin_inbox'), db.rpc('admin_accounts'),
       db.rpc('admin_daily_history', { p_days: 30 }), db.rpc('admin_usage'), db.rpc('admin_storage'), db.rpc('admin_path_starts'),
       db.rpc('admin_widgets'),
+      db.rpc('admin_challenges', { p_limit: 50 }), db.rpc('admin_challenge_proofs'), db.rpc('admin_challenge_creators'),
     ]);
     $('reload').disabled = false;
     if (m.error) return say($('loadMsg'), 'No se pudieron leer las métricas: ' + m.error.message, false);
@@ -404,7 +422,7 @@
     $('m_ret').textContent = ret == null ? '—' : fmt(ret) + ' %';
     $('m_ret_d').textContent = x.cohort30 ? `${x.retained30} de ${plural(x.cohort30, 'cuenta', 'cuentas')}` : 'Aún sin datos';
 
-    renderInbox(i, st);
+    renderInbox(i, st, ch.data ?? [], cp.data ?? []);
     renderGoals(x, ret);
     renderAccounts(a.error ? null : a.data);
     renderDaily(hist, x);
@@ -412,6 +430,7 @@
     renderUsage(u.error ? null : u.data, x);
     renderWidgets(w.error ? null : w.data);
     renderPathStarts(ps.error ? null : ps.data ?? []);
+    renderChallenges(ch.error ? null : ch.data ?? [], cp.data ?? [], cc.data ?? []);
     renderGrants(g.data ?? []);
     renderServer(st);
     renderStory(x, hist);
@@ -432,14 +451,20 @@
   const GUILD_WHY = { name: 'nombre ofensivo', spam: 'spam o publicidad', other: 'otra cosa' };
   function todoItem(o) {
     const acts = [
+      o.go ? `<a class="btn-go" href="${o.go}">Revisar</a>` : '',
       o.close ? `<button class="ghost small" data-close="${esc(o.key)}" data-name="${esc(o.name)}">Cerrar gremio</button>` : '',
       o.kind ? `<button class="ghost small" data-kind="${o.kind}" data-key="${esc(o.key)}" data-done="${o.handled ? '' : '1'}">${o.handled ? 'Volver a pendientes' : '✓ Atendido'}</button>` : '',
     ].join('');
     return `<div class="todo"><span class="ic" aria-hidden="true">${esc(o.icon)}</span><div class="tx"><div class="kind">${o.label}</div>
       <div class="ttl${o.long ? ' clamp' : ''}">${esc(o.title)}</div><p class="meta">${o.meta}</p></div><div class="acts">${acts}</div></div>`;
   }
-  function renderInbox(res, st) {
+  function renderInbox(res, st, challenges, proofs) {
     const items = [];
+    // Los retos se deciden en su sección (dejar o quitar): aquí solo se avisa que esperan.
+    for (const c of challenges.filter((x) => x.status !== 'removed' && x.reports)) items.push({ icon: c.icon, go: '#s-retos', label: c.status === 'hidden' ? 'Reto oculto por reportes' : 'Reto reportado', title: c.title,
+      meta: `De ${esc(c.creator)} · <b>${plural(c.reports, 'reporte', 'reportes')}</b> · ${whys(c.reasons)}` });
+    for (const v of proofs) items.push({ icon: '🎬', go: '#s-retos', label: 'Video de un reto reportado', title: v.display_name,
+      meta: `En «${esc(v.title)}» · <b>${plural(v.reports, 'reporte', 'reportes')}</b> · ${whys(v.reasons)}` });
     if (st && pct(st.db_bytes, LIMITS.db) >= 50) {
       items.push({ icon: '💾', label: 'Servidor', title: `La base de datos va en el ${fmt(pct(st.db_bytes, LIMITS.db))} %`, meta: 'Más abajo, en Servidor, está cuándo se llenaría.' });
     }
@@ -650,6 +675,50 @@
     if (!rows.length) { $('pathStarts').innerHTML = '<p>Aún nadie empezó una misión lista desde que se cuenta.</p>'; return; }
     list($('pathStarts'), rows.map((x) => `<tr><td>${esc(PATH_NAMES[x.path_id] ?? x.path_id)}</td><td><b>${fmt(x.month)}</b></td><td>${fmt(x.total)}</td></tr>`), 5, table(['Misión', '30 días', 'Siempre']));
   }
+
+  // ── Retos (0079): moderación. Los textos los escribió una persona: siempre con esc(). ──
+  const CH_WHY = { danger: 'peligroso', offensive: 'ofensivo' };
+  const CH_STATUS = { active: 'abierto', hidden: '⏸ oculto', removed: 'quitado', ended: 'terminado' };
+  const whys = (a) => (a ?? []).map((k) => esc(CH_WHY[k] ?? k)).join(', ');
+  function renderChallenges(list, proofs, creators) {
+    if (!list) { $('chList').innerHTML = needs('0079'); $('chProofs').innerHTML = needs('0079'); $('chCreators').innerHTML = ''; return; }
+    $('chProofs').innerHTML = proofs.length
+      ? `<div class="scroll"><table><thead><tr><th>Persona</th><th>Reto</th><th>Reportes</th><th>Video</th><th></th></tr></thead><tbody>${proofs
+        .map((p) => `<tr><td><b>${esc(p.display_name)}</b></td><td>${esc(p.title)}</td><td><b>${p.reports}</b> · ${whys(p.reasons)}</td>`
+          + `<td>${/^[\w-]{11}$/.test(p.video ?? '') ? `<a href="https://www.youtube.com/watch?v=${p.video}" target="_blank" rel="noopener noreferrer">Ver ↗</a>` : 'ya no está'}</td>`
+          + `<td><button class="ghost" data-proof="${esc(p.challenge_id)}" data-user="${esc(p.user_id)}" data-keep="1">Está bien</button> <button data-proof="${esc(p.challenge_id)}" data-user="${esc(p.user_id)}">Quitar</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="ok-big">✓ Ningún video reportado</p>';
+    $('chList').innerHTML = list.length
+      ? `<div class="scroll"><table><thead><tr><th>Reto</th><th>Creador</th><th>Gente</th><th>Reportes</th><th>Estado</th><th></th></tr></thead><tbody>${list
+        .map((c) => `<tr><td>${esc(c.icon)} <b>${esc(c.title)}</b><br><small>${c.how ? esc(c.how) + ' · ' : ''}${c.days} días</small></td><td>${esc(c.creator)}<br><small>${esc(c.gremio_name)}</small></td>`
+          + `<td>${c.joined}<br><small>${plural(c.finished, 'lo cumplió', 'lo cumplieron')}</small></td><td>${c.reports ? `<b>${c.reports}</b> · ${whys(c.reasons)}` : '–'}</td><td>${CH_STATUS[c.status] ?? esc(c.status)}</td>`
+          + `<td>${c.status === 'removed' ? '' : `${c.reports || c.status === 'hidden' ? `<button class="ghost" data-ch="${esc(c.id)}" data-keep="1">Está bien</button> ` : ''}<button data-ch="${esc(c.id)}" data-name="${esc(c.title)}">Quitar</button>`}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p>Aún no hay retos publicados.</p>';
+    $('chCreators').innerHTML = creators.length
+      ? `<div class="scroll"><table><tbody>${creators.map((c) => `<tr><td><b>${esc(c.display_name)}</b></td><td>${c.allowed ? 'paso directo' : 'sin permiso'}</td><td>hasta ${fmt(c.max_members)}</td></tr>`).join('')}</tbody></table></div>` : '';
+    const run = async (btn, fn, args) => {
+      btn.disabled = true;
+      const { error } = await db.rpc(fn, args);
+      if (error) { btn.disabled = false; alert('No se pudo: ' + error.message); return; }
+      load();
+    };
+    for (const b of $('chProofs').querySelectorAll('[data-proof]')) b.onclick = () => run(b, 'admin_review_proof', { p_challenge: b.dataset.proof, p_user: b.dataset.user, p_keep: !!b.dataset.keep });
+    for (const b of $('chList').querySelectorAll('[data-ch]')) b.onclick = () => {
+      if (!b.dataset.keep && !confirm(`¿Quitar «${b.dataset.name}»? Deja de verse para todos y no se puede volver a poner. Cada persona conserva su misión.`)) return;
+      run(b, 'admin_review_challenge', { p_challenge: b.dataset.ch, p_keep: !!b.dataset.keep });
+    };
+  }
+  const setCreator = async (allowed) => {
+    const name = $('c_name').value.trim();
+    if (!name) return say($('c_out'), 'Escribe el usuario del héroe.', false);
+    if (!allowed && !confirm(`¿Quitarle el permiso a ${name}? También se quita su reto abierto.`)) return;
+    const { data, error } = await db.rpc('admin_set_challenge_creator', { p_name: name, p_allowed: allowed, p_max: parseInt($('c_max').value, 10) || 500 });
+    if (error) return say($('c_out'), error.message.includes('NO_EXISTE') ? 'No hay ningún héroe con ese usuario.' : 'No se pudo: ' + error.message, false);
+    await load();
+    say($('c_out'), `Listo: ${data} ${allowed ? 'tiene paso directo' : 'ya no puede crear retos'}.`, true);
+  };
+  $('c_ok').onclick = () => setCreator(true);
+  $('c_no').onclick = () => setCreator(false);
 
   function renderGrants(rows) {
     if (!rows.length) { $('grants').innerHTML = '<p>Ninguno todavía.</p>'; return; }

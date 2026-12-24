@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Un reto para ti · Legendario</title>
+<meta name="robots" content="noindex">
+<meta property="og:title" content="¿Aceptas el reto?">
+<meta property="og:description" content="Un poco cada día, a tu ritmo. Ábrelo en Legendario.">
+<style>
+  :root { --bg: #14102a; --card: #1f1a40; --gold: #e2b65c; --text: #f6ecd2; --soft: #c9c1e4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% 0%, #2a2160, var(--bg) 60%); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; justify-content: center; padding: 24px 16px; }
+  main { width: 100%; max-width: 420px; text-align: center; }
+  img { width: 96px; height: 96px; object-fit: contain; }
+  .brand { font-family: Georgia, "Times New Roman", serif; letter-spacing: .08em; color: var(--gold); font-size: 17px; margin: 4px 0 0; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-size: 27px; line-height: 1.25; margin: 8px 0 6px; overflow-wrap: anywhere; }
+  p { color: var(--soft); line-height: 1.5; margin: 8px 0; overflow-wrap: anywhere; }
+  .card { background: var(--card); border: 1px solid #5b4a1f; border-radius: 18px; padding: 22px 20px; margin-top: 18px; }
+  .icon { font-size: 54px; line-height: 1.2; }
+  .by { color: var(--gold); font-weight: 700; }
+  .count { color: var(--text); font-weight: 700; }
+  a.btn, button { display: block; width: 100%; padding: 15px; border-radius: 999px; border: 2px solid var(--gold); background: var(--gold);
+                  color: #241a05; font-weight: 800; font-size: 17px; text-decoration: none; margin-top: 12px; cursor: pointer; font-family: inherit; }
+  a.ghost, button.ghost { background: transparent; color: var(--gold); }
+  .code { font-size: 24px; font-weight: 800; letter-spacing: .1em; color: var(--text); margin: 6px 0; user-select: all; }
+  [hidden] { display: none !important; }
+  small { color: var(--soft); display: block; margin-top: 16px; line-height: 1.5; }
+  small a { color: var(--gold); }
+</style>
+</head>
+<body>
+<main>
+  <img src="lumi.webp" alt="">
+  <p class="brand">LEGENDARIO</p>
+
+  <div class="card" id="reto">
+    <div class="icon" id="icon">🚩</div>
+    <h1 id="title">Te invitaron a un reto</h1>
+    <p class="by" id="by" hidden></p>
+    <p id="how" hidden></p>
+    <p id="facts" hidden></p>
+    <p class="count" id="count" hidden></p>
+  </div>
+
+  <div id="go">
+    <a class="btn" id="install" href="#">Instalar y aceptar el reto</a>
+    <a class="btn ghost" id="open" href="#">Ya tengo la app</a>
+    <p id="other" hidden>Por ahora la app es solo para Android. Abre este enlace en un celular Android.</p>
+    <div class="card" id="manual">
+      <p>¿No se abrió en el reto? En la app, ve a <b>Amigos</b> y pega este código:</p>
+      <div class="code" id="code"></div>
+      <button class="ghost" id="copy">Copiar código</button>
+    </div>
+    <small><span id="who">El reto lo creó una persona de la comunidad, no Legendario.</span> Ve a tu ritmo y para si algo te hace daño. Para mayores de 18 años.<br>
+      <a href="terminos.html">Términos y normas</a> · <a href="privacidad.html">Privacidad</a></small>
+  </div>
+  <div class="card" id="bad" hidden><p>Este reto ya no está disponible, o el enlace no está completo. Pídele a quien te lo mandó que lo revise.</p></div>
+</main>
+<script>
+  // Solo se acepta RT-XXXXXX y, si viene, el código de amigo de quien retó (LEG-XXXXXX). Nada más se usa en ninguna parte.
+  var raw = (new URLSearchParams(location.search).get('c') || '').toUpperCase();
+  var m = /^(RT-[A-Z0-9]{6})(?:\.(LEG-[A-Z0-9]{6}))?$/.exec(raw);
+  var $ = function (id) { return document.getElementById(id); };
+  var gone = function () { $('reto').hidden = true; $('go').hidden = true; $('bad').hidden = false; };
+  // Todo lo que escribió una persona entra con textContent, nunca como HTML.
+  var put = function (id, text) { $(id).textContent = text; $(id).hidden = !text; };
+  var people = function (n, one, many) { return n === 1 ? '1 persona ' + one : n.toLocaleString('es') + ' personas ' + many; };
+  if (!m) gone();
+  else {
+    var code = m[1], full = m[0];
+    put('code', code);
+    // Google Play le entrega «referrer» a la app recién instalada: así se abre directo en este reto.
+    $('install').href = 'https://play.google.com/store/apps/details?id=com.legendario.app&referrer=' + encodeURIComponent(full);
+    var android = /android/i.test(navigator.userAgent);
+    $('open').href = android ? 'intent://join/' + full + '#Intent;scheme=legendario;package=com.legendario.app;end' : 'legendario://join/' + full;
+    if (!android) { $('other').hidden = false; }
+    $('copy').onclick = function () { if (navigator.clipboard) { navigator.clipboard.writeText(code); this.textContent = '¡Copiado!'; } };
+    // La tarjeta pública del reto (función challenge_card, 0079). La llave es la pública de la app: solo da lo que ve cualquiera.
+    fetch('https://qdeenxaxzuvaoagglnrt.supabase.co' + '/rest/v1/rpc/challenge_card', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_0xrB3HlljFJ04imZSzoOtw_AV63qEjy' },
+      body: JSON.stringify({ p_code: code })
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+      if (!rows) return; // sin conexión con el servidor: el botón y el código sirven igual
+      var c = rows[0];
+      if (!c) return gone();
+      if (c.by_team) put('who', 'El reto lo creó el equipo de Legendario.');
+      put('icon', c.icon);
+      put('title', c.title);
+      put('by', 'Un reto de ' + c.creator);
+      put('how', c.how || '');
+      put('facts', c.days + ' días · se cumple con ' + c.goal);
+      put('count', c.joined > 0 ? people(c.joined, 'lo aceptó', 'lo aceptaron') + (c.finished > 0 ? ' · ' + c.finished.toLocaleString('es') + (c.finished === 1 ? ' lo cumplió' : ' lo cumplieron') : '') : '');
+      if (!c.is_open) { $('go').hidden = true; put('facts', 'Este reto ya no recibe gente nueva.'); }
+    }).catch(function () {});
+  }
+</script>
+</body>
+</html>
