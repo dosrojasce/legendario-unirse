@@ -24,6 +24,7 @@
   a.btn, button { display: block; width: 100%; padding: 15px; border-radius: 999px; border: 2px solid var(--gold); background: var(--gold);
                   color: #241a05; font-weight: 800; font-size: 17px; text-decoration: none; margin-top: 12px; cursor: pointer; font-family: inherit; }
   a.ghost, button.ghost { background: transparent; color: var(--gold); }
+  ol { text-align: left; color: var(--text); line-height: 1.6; margin: 10px 0; padding-left: 28px; overflow-wrap: anywhere; }
   .code { font-size: 24px; font-weight: 800; letter-spacing: .1em; color: var(--text); margin: 6px 0; user-select: all; }
   #video { margin: 14px auto; width: 100%; aspect-ratio: 16 / 9; }
   #video.tall { max-width: 270px; aspect-ratio: 9 / 16; }
@@ -45,6 +46,7 @@
     <button id="play" hidden>▶ Mira la invitación</button>
     <div id="video" hidden></div>
     <p id="how" hidden></p>
+    <ol id="steps" hidden></ol>
     <p id="facts" hidden></p>
     <p class="count" id="count" hidden></p>
   </div>
@@ -96,6 +98,15 @@
       put('title', c.title);
       put('by', 'Un reto de ' + c.creator);
       put('how', c.how || '');
+      fetch('https://qdeenxaxzuvaoagglnrt.supabase.co' + '/rest/v1/rpc/challenge_steps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_0xrB3HlljFJ04imZSzoOtw_AV63qEjy' },
+        body: JSON.stringify({ p_code: code })
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (steps) {
+        if (!Array.isArray(steps) || !steps.length) return;
+        steps.forEach(function (s) { var li = document.createElement('li'); li.textContent = s; $('steps').appendChild(li); });
+        $('steps').hidden = false;
+      }).catch(function () {});
       // El video del creador: YouTube solo carga al tocar el botón. Se usa únicamente el id, ya revisado.
       if (/^[A-Za-z0-9_-]{11}$/.test(c.intro_video || '')) {
         $('play').hidden = false;
