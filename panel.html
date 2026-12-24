@@ -297,7 +297,8 @@
     <!-- 6c. Retos: lo reportado primero, y quién puede crear -->
     <section class="sec" id="s-retos">
       <div class="sec-h"><h2>Retos</h2><p>Lo oculto espera tu revisión. Un reto se oculta con 3 personas distintas; un video, con la primera.</p></div>
-      <div class="card"><h3>🎬 Videos reportados</h3><div id="chProofs"></div></div>
+      <div class="card"><h3>🌍 Por aprobar para la lista pública</h3><div id="chAsk"></div></div>
+      <div class="card" style="margin-top:14px"><h3>🎬 Videos reportados</h3><div id="chProofs"></div></div>
       <div class="card" style="margin-top:14px"><h3>🚩 Retos publicados</h3><div id="chList"></div></div>
       <div class="card" style="margin-top:14px">
         <h3>👑 Creadores</h3>
@@ -681,7 +682,12 @@
   const CH_STATUS = { active: 'abierto', hidden: '⏸ oculto', removed: 'quitado', ended: 'terminado' };
   const whys = (a) => (a ?? []).map((k) => esc(CH_WHY[k] ?? k)).join(', ');
   function renderChallenges(list, proofs, creators) {
-    if (!list) { $('chList').innerHTML = needs('0079'); $('chProofs').innerHTML = needs('0079'); $('chCreators').innerHTML = ''; return; }
+    if (!list) { $('chList').innerHTML = needs('0079'); $('chProofs').innerHTML = needs('0079'); $('chAsk').innerHTML = needs('0082'); $('chCreators').innerHTML = ''; return; }
+    const ask = list.filter((c) => c.listing === 'pending' && c.status === 'active');
+    $('chAsk').innerHTML = list.length && list[0].listing === undefined ? needs('0082') : ask.length
+      ? `<div class="scroll"><table><tbody>${ask.map((c) => `<tr><td>${esc(c.icon)} <b>${esc(c.title)}</b><br><small>${c.how ? esc(c.how) + ' · ' : ''}${c.days} días</small></td><td>${esc(c.creator)}<br><small>${esc(c.gremio_name)}</small></td>`
+        + `<td><button data-pub="${esc(c.id)}" data-ok="1">Aprobar</button> <button class="ghost" data-pub="${esc(c.id)}">No, solo con enlace</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="ok-big">✓ Nada por aprobar</p>';
     $('chProofs').innerHTML = proofs.length
       ? `<div class="scroll"><table><thead><tr><th>Persona</th><th>Reto</th><th>Reportes</th><th>Video</th><th></th></tr></thead><tbody>${proofs
         .map((p) => `<tr><td><b>${esc(p.display_name)}</b></td><td>${esc(p.title)}</td><td><b>${p.reports}</b> · ${whys(p.reasons)}</td>`
@@ -691,8 +697,8 @@
     $('chList').innerHTML = list.length
       ? `<div class="scroll"><table><thead><tr><th>Reto</th><th>Creador</th><th>Gente</th><th>Reportes</th><th>Estado</th><th></th></tr></thead><tbody>${list
         .map((c) => `<tr><td>${esc(c.icon)} <b>${esc(c.title)}</b><br><small>${c.how ? esc(c.how) + ' · ' : ''}${c.days} días</small></td><td>${esc(c.creator)}<br><small>${esc(c.gremio_name)}</small></td>`
-          + `<td>${c.joined}<br><small>${plural(c.finished, 'lo cumplió', 'lo cumplieron')}</small></td><td>${c.reports ? `<b>${c.reports}</b> · ${whys(c.reasons)}` : '–'}</td><td>${CH_STATUS[c.status] ?? esc(c.status)}</td>`
-          + `<td>${c.status === 'removed' ? '' : `${c.reports || c.status === 'hidden' ? `<button class="ghost" data-ch="${esc(c.id)}" data-keep="1">Está bien</button> ` : ''}<button data-ch="${esc(c.id)}" data-name="${esc(c.title)}">Quitar</button>`}</td></tr>`).join('')}</tbody></table></div>`
+          + `<td>${c.joined}<br><small>${plural(c.finished, 'lo cumplió', 'lo cumplieron')}</small></td><td>${c.reports ? `<b>${c.reports}</b> · ${whys(c.reasons)}` : '–'}</td><td>${CH_STATUS[c.status] ?? esc(c.status)}${c.listing === 'public' && c.status === 'active' ? '<br><small>🌍 público</small>' : ''}</td>`
+          + `<td>${c.status === 'removed' ? '' : `${c.listing === 'public' && c.status === 'active' ? `<button class="ghost" data-pub="${esc(c.id)}">Sacar de la lista</button> ` : ''}${c.reports || c.status === 'hidden' ? `<button class="ghost" data-ch="${esc(c.id)}" data-keep="1">Está bien</button> ` : ''}<button data-ch="${esc(c.id)}" data-name="${esc(c.title)}">Quitar</button>`}</td></tr>`).join('')}</tbody></table></div>`
       : '<p>Aún no hay retos publicados.</p>';
     $('chCreators').innerHTML = creators.length
       ? `<div class="scroll"><table><tbody>${creators.map((c) => `<tr><td><b>${esc(c.display_name)}</b></td><td>${c.allowed ? 'paso directo' : 'sin permiso'}</td><td>hasta ${fmt(c.max_members)}</td></tr>`).join('')}</tbody></table></div>` : '';
@@ -703,6 +709,7 @@
       load();
     };
     for (const b of $('chProofs').querySelectorAll('[data-proof]')) b.onclick = () => run(b, 'admin_review_proof', { p_challenge: b.dataset.proof, p_user: b.dataset.user, p_keep: !!b.dataset.keep });
+    for (const b of $('s-retos').querySelectorAll('[data-pub]')) b.onclick = () => run(b, 'admin_set_challenge_public', { p_challenge: b.dataset.pub, p_ok: !!b.dataset.ok });
     for (const b of $('chList').querySelectorAll('[data-ch]')) b.onclick = () => {
       if (!b.dataset.keep && !confirm(`¿Quitar «${b.dataset.name}»? Deja de verse para todos y no se puede volver a poner. Cada persona conserva su misión.`)) return;
       run(b, 'admin_review_challenge', { p_challenge: b.dataset.ch, p_keep: !!b.dataset.keep });

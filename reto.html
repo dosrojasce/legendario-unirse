@@ -91,7 +91,8 @@
       put('title', c.title);
       put('by', 'Un reto de ' + c.creator);
       put('how', c.how || '');
-      put('facts', c.days + ' días · se cumple con ' + c.goal);
+      var u = c.until_min, hh = function (n) { return (n < 10 ? '0' : '') + n; };
+      put('facts', c.days + ' días · se cumple con ' + c.goal + (typeof u === 'number' ? ' · cada día, hasta las ' + hh(Math.floor(u / 60)) + ':' + hh(u % 60) : ''));
       put('count', c.joined > 0 ? people(c.joined, 'lo aceptó', 'lo aceptaron') + (c.finished > 0 ? ' · ' + c.finished.toLocaleString('es') + (c.finished === 1 ? ' lo cumplió' : ' lo cumplieron') : '') : '');
       if (!c.is_open) { $('go').hidden = true; put('facts', 'Este reto ya no recibe gente nueva.'); }
     }).catch(function () {});
