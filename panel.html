@@ -272,6 +272,7 @@
       <div class="grid2">
         <div class="card"><h3>¿Hasta dónde llegan las nuevas?</h3><div id="steps"></div></div>
         <div class="card"><h3>¿Quiénes siguen viniendo?</h3><div id="presence"></div></div>
+        <div class="card"><h3>¿Quiénes se dejan encontrar?</h3><div id="findable"></div></div>
       </div>
       <p class="hint" style="margin-top:8px">Solo cuentan las cuentas: quien usa la app sin cuenta sale en Play Console.</p>
     </section>
@@ -402,10 +403,10 @@
 
   async function load() {
     $('reload').disabled = true;
-    const [m, g, i, a, h, u, s, ps, w, ch, cp, cc] = await Promise.all([
+    const [m, g, i, a, h, u, s, ps, w, fi, ch, cp, cc] = await Promise.all([
       db.rpc('admin_metrics'), db.rpc('admin_recent_grants', { p_limit: 30 }), db.rpc('admin_inbox'), db.rpc('admin_accounts'),
       db.rpc('admin_daily_history', { p_days: 30 }), db.rpc('admin_usage'), db.rpc('admin_storage'), db.rpc('admin_path_starts'),
-      db.rpc('admin_widgets'),
+      db.rpc('admin_widgets'), db.rpc('admin_findable'),
       db.rpc('admin_challenges', { p_limit: 50 }), db.rpc('admin_challenge_proofs'), db.rpc('admin_challenge_creators'),
     ]);
     $('reload').disabled = false;
@@ -426,6 +427,7 @@
     renderInbox(i, st, ch.data ?? [], cp.data ?? []);
     renderGoals(x, ret);
     renderAccounts(a.error ? null : a.data);
+    renderFindable(fi.error ? null : fi.data);
     renderDaily(hist, x);
     renderWeeks(x.weeks);
     renderUsage(u.error ? null : u.data, x);
@@ -538,10 +540,20 @@
     }
     const p = a.presence;
     const parts = [['Vinieron esta semana', p.week, '#e2b65c'], ['Hace 1 a 4 semanas que no vienen', p.month, '#96702f'], ['Más de un mes sin venir', p.gone, '#5a5088']];
-    const total = p.week + p.month + p.gone;
-    $('presence').innerHTML = `<div class="stack" aria-hidden="true">${parts.filter((x) => x[1]).map(([, n, c]) => `<i style="flex:${n};background:${c}"></i>`).join('')}</div>`
-      + parts.map(([label, n, c]) => `<div class="who"><span><i style="background:${c}"></i>${label}</span><b>${fmt(n)}</b></div>`).join('')
-      + `<p class="hint">De ${plural(total, 'cuenta', 'cuentas')} en total.</p>`;
+    $('presence').innerHTML = split(parts)
+      + `<p class="hint">De ${plural(p.week + p.month + p.gone, 'cuenta', 'cuentas')} en total.</p>`;
+  }
+
+  // Una barra repartida y, debajo, qué es cada parte con su número.
+  const split = (parts) => `<div class="stack" aria-hidden="true">${parts.filter((x) => x[1]).map(([, n, c]) => `<i style="flex:${n};background:${c}"></i>`).join('')}</div>`
+      + parts.map(([label, n, c]) => `<div class="who"><span><i style="background:${c}"></i>${label}</span><b>${fmt(n)}</b></div>`).join('');
+
+  // ── Se dejan encontrar en Héroes del reino (0090). Viene apagado: «no aparecen» no quiere decir que dijeran que no ──
+  function renderFindable(f) {
+    if (!f) { $('findable').innerHTML = needs('0090'); return; }
+    const total = f.yes + f.no;
+    $('findable').innerHTML = split([['Sí, los pueden encontrar', f.yes, '#e2b65c'], ['No aparecen', f.no, '#5a5088']])
+      + `<p class="hint">${total ? `El ${Math.round((100 * f.yes) / total)} % de ${plural(total, 'héroe', 'héroes')}. ` : ''}La opción viene apagada: en «No aparecen» también está quien nunca la tocó.</p>`;
   }
 
   // ── Activos día a día: dos líneas y, al pasar el dedo o el mouse, los números de ese día ──
