@@ -25,6 +25,9 @@
                   color: #241a05; font-weight: 800; font-size: 17px; text-decoration: none; margin-top: 12px; cursor: pointer; font-family: inherit; }
   a.ghost, button.ghost { background: transparent; color: var(--gold); }
   .code { font-size: 24px; font-weight: 800; letter-spacing: .1em; color: var(--text); margin: 6px 0; user-select: all; }
+  #video { margin: 14px auto; width: 100%; aspect-ratio: 16 / 9; }
+  #video.tall { max-width: 270px; aspect-ratio: 9 / 16; }
+  #video iframe { width: 100%; height: 100%; border: 0; border-radius: 14px; background: #000; }
   [hidden] { display: none !important; }
   small { color: var(--soft); display: block; margin-top: 16px; line-height: 1.5; }
   small a { color: var(--gold); }
@@ -39,6 +42,8 @@
     <div class="icon" id="icon">🚩</div>
     <h1 id="title">Te invitaron a un reto</h1>
     <p class="by" id="by" hidden></p>
+    <button id="play" hidden>▶ Mira la invitación</button>
+    <div id="video" hidden></div>
     <p id="how" hidden></p>
     <p id="facts" hidden></p>
     <p class="count" id="count" hidden></p>
@@ -91,8 +96,19 @@
       put('title', c.title);
       put('by', 'Un reto de ' + c.creator);
       put('how', c.how || '');
-      var u = c.until_min, hh = function (n) { return (n < 10 ? '0' : '') + n; };
-      put('facts', c.days + ' días · se cumple con ' + c.goal + (typeof u === 'number' ? ' · cada día, hasta las ' + hh(Math.floor(u / 60)) + ':' + hh(u % 60) : ''));
+      // El video del creador: YouTube solo carga al tocar el botón. Se usa únicamente el id, ya revisado.
+      if (/^[A-Za-z0-9_-]{11}$/.test(c.intro_video || '')) {
+        $('play').hidden = false;
+        $('play').onclick = function () {
+          var f = document.createElement('iframe');
+          f.src = 'https://www.youtube.com/embed/' + c.intro_video + '?playsinline=1&rel=0';
+          f.title = 'Video del reto'; f.allow = 'encrypted-media; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+          if (c.intro_tall) $('video').className = 'tall';
+          $('video').appendChild(f); $('video').hidden = false; this.hidden = true;
+        };
+      }
+      var day = function (d) { return new Date(d + 'T12:00:00').toLocaleDateString('es', { day: 'numeric', month: 'long' }); };
+      put('facts', (c.kind === 'once' ? 'Una sola vez' : c.days + ' días · se cumple con ' + c.goal) + ' · entras hasta el ' + day(c.closes_on));
       put('count', c.joined > 0 ? people(c.joined, 'lo aceptó', 'lo aceptaron') + (c.finished > 0 ? ' · ' + c.finished.toLocaleString('es') + (c.finished === 1 ? ' lo cumplió' : ' lo cumplieron') : '') : '');
       if (!c.is_open) { $('go').hidden = true; put('facts', 'Este reto ya no recibe gente nueva.'); }
     }).catch(function () {});

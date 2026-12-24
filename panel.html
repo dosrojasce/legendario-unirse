@@ -681,12 +681,14 @@
   const CH_WHY = { danger: 'peligroso', offensive: 'ofensivo' };
   const CH_STATUS = { active: 'abierto', hidden: '⏸ oculto', removed: 'quitado', ended: 'terminado' };
   const whys = (a) => (a ?? []).map((k) => esc(CH_WHY[k] ?? k)).join(', ');
+  // El video donde el creador invita: hay que verlo antes de aprobar.
+  const intro = (c) => /^[\w-]{11}$/.test(c.intro_video ?? '') ? `<br><a href="https://www.youtube.com/watch?v=${c.intro_video}" target="_blank" rel="noopener noreferrer">🎬 Ver su video ↗</a>` : '';
   function renderChallenges(list, proofs, creators) {
     if (!list) { $('chList').innerHTML = needs('0079'); $('chProofs').innerHTML = needs('0079'); $('chAsk').innerHTML = needs('0082'); $('chCreators').innerHTML = ''; return; }
     const ask = list.filter((c) => c.listing === 'pending' && c.status === 'active');
     $('chAsk').innerHTML = list.length && list[0].listing === undefined ? needs('0082') : ask.length
-      ? `<div class="scroll"><table><tbody>${ask.map((c) => `<tr><td>${esc(c.icon)} <b>${esc(c.title)}</b><br><small>${c.how ? esc(c.how) + ' · ' : ''}${c.days} días</small></td><td>${esc(c.creator)}<br><small>${esc(c.gremio_name)}</small></td>`
-        + `<td><button data-pub="${esc(c.id)}" data-ok="1">Aprobar</button> <button class="ghost" data-pub="${esc(c.id)}">No, solo con enlace</button></td></tr>`).join('')}</tbody></table></div>`
+      ? `<div class="scroll"><table><tbody>${ask.map((c) => `<tr><td>${esc(c.icon)} <b>${esc(c.title)}</b><br><small>${c.how ? esc(c.how) + ' · ' : ''}${c.kind === 'once' ? 'una sola vez' : c.days + ' días'}${c.ends_on ? ' · hasta el ' + esc(c.ends_on) : ''}</small>${intro(c)}</td><td>${esc(c.creator)}<br><small>${esc(c.gremio_name)}</small></td>`
+        + `<td><button data-pub="${esc(c.id)}" data-ok="1" data-seen="${esc(c.intro_video ?? '')}">Aprobar</button> <button class="ghost" data-pub="${esc(c.id)}">No, solo con enlace</button></td></tr>`).join('')}</tbody></table></div>`
       : '<p class="ok-big">✓ Nada por aprobar</p>';
     $('chProofs').innerHTML = proofs.length
       ? `<div class="scroll"><table><thead><tr><th>Persona</th><th>Reto</th><th>Reportes</th><th>Video</th><th></th></tr></thead><tbody>${proofs
@@ -696,7 +698,7 @@
       : '<p class="ok-big">✓ Ningún video reportado</p>';
     $('chList').innerHTML = list.length
       ? `<div class="scroll"><table><thead><tr><th>Reto</th><th>Creador</th><th>Gente</th><th>Reportes</th><th>Estado</th><th></th></tr></thead><tbody>${list
-        .map((c) => `<tr><td>${esc(c.icon)} <b>${esc(c.title)}</b><br><small>${c.how ? esc(c.how) + ' · ' : ''}${c.days} días</small></td><td>${esc(c.creator)}<br><small>${esc(c.gremio_name)}</small></td>`
+        .map((c) => `<tr><td>${esc(c.icon)} <b>${esc(c.title)}</b><br><small>${c.how ? esc(c.how) + ' · ' : ''}${c.kind === 'once' ? 'una sola vez' : c.days + ' días'}${c.ends_on ? ' · hasta el ' + esc(c.ends_on) : ''}</small>${intro(c)}</td><td>${esc(c.creator)}<br><small>${esc(c.gremio_name)}</small></td>`
           + `<td>${c.joined}<br><small>${plural(c.finished, 'lo cumplió', 'lo cumplieron')}</small></td><td>${c.reports ? `<b>${c.reports}</b> · ${whys(c.reasons)}` : '–'}</td><td>${CH_STATUS[c.status] ?? esc(c.status)}${c.listing === 'public' && c.status === 'active' ? '<br><small>🌍 público</small>' : ''}</td>`
           + `<td>${c.status === 'removed' ? '' : `${c.listing === 'public' && c.status === 'active' ? `<button class="ghost" data-pub="${esc(c.id)}">Sacar de la lista</button> ` : ''}${c.reports || c.status === 'hidden' ? `<button class="ghost" data-ch="${esc(c.id)}" data-keep="1">Está bien</button> ` : ''}<button data-ch="${esc(c.id)}" data-name="${esc(c.title)}">Quitar</button>`}</td></tr>`).join('')}</tbody></table></div>`
       : '<p>Aún no hay retos publicados.</p>';
@@ -705,11 +707,11 @@
     const run = async (btn, fn, args) => {
       btn.disabled = true;
       const { error } = await db.rpc(fn, args);
-      if (error) { btn.disabled = false; alert('No se pudo: ' + error.message); return; }
+      if (error) { btn.disabled = false; alert(error.message.includes('VIDEO_CAMBIO') ? 'El creador cambió su video. Actualiza el panel y míralo antes de aprobar.' : 'No se pudo: ' + error.message); return; }
       load();
     };
     for (const b of $('chProofs').querySelectorAll('[data-proof]')) b.onclick = () => run(b, 'admin_review_proof', { p_challenge: b.dataset.proof, p_user: b.dataset.user, p_keep: !!b.dataset.keep });
-    for (const b of $('s-retos').querySelectorAll('[data-pub]')) b.onclick = () => run(b, 'admin_set_challenge_public', { p_challenge: b.dataset.pub, p_ok: !!b.dataset.ok });
+    for (const b of $('s-retos').querySelectorAll('[data-pub]')) b.onclick = () => run(b, 'admin_set_challenge_public', { p_challenge: b.dataset.pub, p_ok: !!b.dataset.ok, ...(b.dataset.seen ? { p_seen: b.dataset.seen } : {}) });
     for (const b of $('chList').querySelectorAll('[data-ch]')) b.onclick = () => {
       if (!b.dataset.keep && !confirm(`¿Quitar «${b.dataset.name}»? Deja de verse para todos y no se puede volver a poner. Cada persona conserva su misión.`)) return;
       run(b, 'admin_review_challenge', { p_challenge: b.dataset.ch, p_keep: !!b.dataset.keep });
