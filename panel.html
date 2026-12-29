@@ -241,7 +241,7 @@
   <div id="dash" hidden>
     <nav class="jump" aria-label="Secciones">
       <a href="#s-atender">Para atender</a><a href="#s-semana">Esta semana</a><a href="#s-cuentas">Cuentas</a><a href="#s-crece">Crecimiento</a>
-      <a href="#s-uso">Qué se usa</a><a href="#s-retos">Retos</a><a href="#s-monedas">Monedas</a><a href="#s-server">Servidor</a>
+      <a href="#s-uso">Qué se usa</a><a href="#s-retos">Retos</a><a href="#s-monedas">Regalos</a><a href="#s-server">Servidor</a>
     </nav>
 
     <div id="story" class="story">Cargando…</div>
@@ -312,11 +312,11 @@
       </div>
     </section>
 
-    <!-- 6. Monedas -->
+    <!-- 6. Regalos: monedas y el pase -->
     <section class="sec" id="s-monedas">
-      <div class="sec-h"><h2>Monedas de regalo</h2></div>
+      <div class="sec-h"><h2>Regalos</h2></div>
       <div class="grid2">
-        <div class="card">
+        <div class="card"><h3>Monedas</h3>
           <label for="g_name" style="margin-top:0">Usuario del héroe (o «todos»)</label>
           <input id="g_name" placeholder="Laura">
           <label for="g_coins">Monedas (1 a 5000)</label>
@@ -331,6 +331,14 @@
           <input id="g_msg" maxlength="120" placeholder="Gracias por encontrar ese error">
           <p style="margin-top:14px"><button id="g_send">🪙 Dar monedas</button></p>
           <div id="g_out" class="msg"></div>
+        </div>
+        <div class="card"><h3>Pase de la temporada</h3>
+          <label for="p_name" style="margin-top:0">Usuario del héroe</label>
+          <input id="p_name" placeholder="Laura">
+          <label for="p_msg">Mensaje (opcional, máx. 120)</label>
+          <input id="p_msg" maxlength="120" placeholder="Gracias por acompañarnos desde el principio">
+          <p style="margin-top:14px"><button id="p_send">🐉 Regalar el pase</button></p>
+          <div id="p_out" class="msg"></div>
         </div>
         <div class="card"><h3>Últimos regalos</h3><div id="grants"></div></div>
       </div>
@@ -369,7 +377,7 @@
   const when = (iso) => new Date(iso).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const fmt = (n) => Number(n).toLocaleString('es');
   const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
-  const REASONS = { tester: 'Probar', founder: 'Primeros', gift: 'Regalo', referral: 'Invitó a alguien', referral_welcome: 'Bienvenida' };
+  const REASONS = { tester: 'Probar', founder: 'Primeros', gift: 'Regalo', referral: 'Invitó a alguien', referral_welcome: 'Bienvenida', season_pass: 'Pase de la temporada' };
   // Los hitos del plan de lanzamiento (docs/plan-lanzamiento.md).
   const GOALS = [
     { name: 'Lanzamiento suave', weekly: 100, ret: 12 },
@@ -748,7 +756,7 @@
 
   function renderGrants(rows) {
     if (!rows.length) { $('grants').innerHTML = '<p>Ninguno todavía.</p>'; return; }
-    list($('grants'), rows.map((r) => `<div class="who"><span><b>${esc(r.hero)}</b> · ${esc(REASONS[r.reason] ?? r.reason)}<br><small>${when(r.created_at)}${r.message ? ' · ' + esc(r.message) : ''}</small></span><b>🪙 ${fmt(r.coins)}</b></div>`), 5, (b) => b);
+    list($('grants'), rows.map((r) => `<div class="who"><span><b>${esc(r.hero)}</b> · ${esc(REASONS[r.reason] ?? r.reason)}<br><small>${when(r.created_at)}${r.message ? ' · ' + esc(r.message) : ''}</small></span><b>${r.reason === 'season_pass' ? '🐉' : '🪙 ' + fmt(r.coins)}</b></div>`), 5, (b) => b);
   }
 
   // Entrar
@@ -787,6 +795,24 @@
     if (error) return say($('g_out'), error.message.includes('No hay ningún héroe') ? 'No hay ningún héroe con ese usuario.' : 'No se pudo: ' + error.message, false);
     say($('g_out'), `Listo: ${coins} monedas a ${data} ${data === 1 ? 'cuenta' : 'cuentas'}.`, true);
     $('g_msg').value = '';
+    load();
+  };
+
+  // Regalar el pase: de a una persona, y también se confirma.
+  const PASS_ERRORS = { NO_HAY_HEROE: 'No hay ningún héroe con ese usuario.', YA_TIENE_PASE: 'Ese héroe ya tiene el pase.' };
+  $('p_send').onclick = async () => {
+    const name = $('p_name').value.trim();
+    if (!name) return say($('p_out'), 'Escribe el usuario del héroe.', false);
+    if (!confirm(`¿Regalarle el pase de la temporada a ${name}? Le llega un aviso al celular y no se puede deshacer.`)) return;
+    $('p_send').disabled = true;
+    const { data, error } = await db.rpc('admin_grant_pass', { p_name: name, p_message: $('p_msg').value.trim() || null });
+    $('p_send').disabled = false;
+    if (error) {
+      const code = Object.keys(PASS_ERRORS).find((c) => error.message.includes(c));
+      return say($('p_out'), code ? PASS_ERRORS[code] : 'No se pudo: ' + error.message, false);
+    }
+    say($('p_out'), `Listo: ${data} ya tiene el pase.`, true);
+    $('p_name').value = $('p_msg').value = '';
     load();
   };
 
