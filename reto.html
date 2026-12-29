@@ -47,6 +47,7 @@
     <div id="video" hidden></div>
     <p id="how" hidden></p>
     <ol id="steps" hidden></ol>
+    <ol id="way" hidden></ol>
     <p id="facts" hidden></p>
     <p class="count" id="count" hidden></p>
   </div>
@@ -120,9 +121,25 @@
         };
       }
       var day = function (d) { return new Date(d + 'T12:00:00').toLocaleDateString('es', { day: 'numeric', month: 'long' }); };
-      put('facts', (c.kind === 'once' ? 'Una sola vez' : c.days + ' días · se cumple con ' + c.goal) + ' · entras hasta el ' + day(c.closes_on));
+      // Los mismos tres pasos de la app. `picks` (0096): cada quien elige qué quiere lograr.
+      var way = function (first) {
+        $('way').textContent = '';
+        (c.kind === 'once' ? ['Acepta el reto en la app.', 'Hazlo cuando puedas, hasta el ' + day(c.ends_on) + '.', 'Márcalo cuando lo logres.']
+          : [first, 'Hazlo y márcalo cada día en la app.', 'Llega a ' + c.goal + ' de ' + c.days + ' días y lo cumples.']
+        ).forEach(function (s) { var li = document.createElement('li'); li.textContent = s; $('way').appendChild(li); });
+        $('way').hidden = false;
+      };
+      way('Acepta el reto en la app.');
+      fetch('https://qdeenxaxzuvaoagglnrt.supabase.co' + '/rest/v1/rpc/challenge_picks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_0xrB3HlljFJ04imZSzoOtw_AV63qEjy' },
+        body: JSON.stringify({ p_code: code })
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
+        if (Array.isArray(p) && p.length && c.is_open) way('Elige algo que quieras lograr: ' + p.slice(0, 3).join(', ').toLowerCase() + '… o lo que tú quieras.');
+      }).catch(function () {});
+      put('facts', 'Puedes entrar hasta el ' + day(c.closes_on));
       put('count', c.joined > 0 ? people(c.joined, 'lo aceptó', 'lo aceptaron') + (c.finished > 0 ? ' · ' + c.finished.toLocaleString('es') + (c.finished === 1 ? ' lo cumplió' : ' lo cumplieron') : '') : '');
-      if (!c.is_open) { $('go').hidden = true; put('facts', 'Este reto ya no recibe gente nueva.'); }
+      if (!c.is_open) { $('go').hidden = true; $('way').hidden = true; put('facts', 'Este reto ya no recibe gente nueva.'); }
     }).catch(function () {});
   }
 </script>
