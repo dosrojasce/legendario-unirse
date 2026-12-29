@@ -107,12 +107,13 @@
         steps.forEach(function (s) { var li = document.createElement('li'); li.textContent = s; $('steps').appendChild(li); });
         $('steps').hidden = false;
       }).catch(function () {});
-      // El video del creador: YouTube solo carga al tocar el botón. Se usa únicamente el id, ya revisado.
-      if (/^[A-Za-z0-9_-]{11}$/.test(c.intro_video || '')) {
+      // El video del creador: YouTube o TikTok solo cargan al tocar el botón. Se usa únicamente el id, ya revisado.
+      var tk = /^\d{17,20}$/.test(c.intro_video || '');
+      if (tk || /^[A-Za-z0-9_-]{11}$/.test(c.intro_video || '')) {
         $('play').hidden = false;
         $('play').onclick = function () {
           var f = document.createElement('iframe');
-          f.src = 'https://www.youtube.com/embed/' + c.intro_video + '?playsinline=1&rel=0';
+          f.src = tk ? 'https://www.tiktok.com/player/v1/' + c.intro_video + '?rel=0' : 'https://www.youtube.com/embed/' + c.intro_video + '?playsinline=1&rel=0';
           f.title = 'Video del reto'; f.allow = 'encrypted-media; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
           if (c.intro_tall) $('video').className = 'tall';
           $('video').appendChild(f); $('video').hidden = false; this.hidden = true;

@@ -403,11 +403,11 @@
 
   async function load() {
     $('reload').disabled = true;
-    const [m, g, i, a, h, u, s, ps, w, fi, ch, cp, cc] = await Promise.all([
+    const [m, g, i, a, h, u, s, ps, w, ch, cp, cc, fi] = await Promise.all([
       db.rpc('admin_metrics'), db.rpc('admin_recent_grants', { p_limit: 30 }), db.rpc('admin_inbox'), db.rpc('admin_accounts'),
       db.rpc('admin_daily_history', { p_days: 30 }), db.rpc('admin_usage'), db.rpc('admin_storage'), db.rpc('admin_path_starts'),
-      db.rpc('admin_widgets'), db.rpc('admin_findable'),
-      db.rpc('admin_challenges', { p_limit: 50 }), db.rpc('admin_challenge_proofs'), db.rpc('admin_challenge_creators'),
+      db.rpc('admin_widgets'),
+      db.rpc('admin_challenges', { p_limit: 50 }), db.rpc('admin_challenge_proofs'), db.rpc('admin_challenge_creators'), db.rpc('admin_findable'),
     ]);
     $('reload').disabled = false;
     if (m.error) return say($('loadMsg'), 'No se pudieron leer las métricas: ' + m.error.message, false);
@@ -693,8 +693,10 @@
   const CH_WHY = { danger: 'peligroso', offensive: 'ofensivo' };
   const CH_STATUS = { active: 'abierto', hidden: '⏸ oculto', removed: 'quitado', ended: 'terminado' };
   const whys = (a) => (a ?? []).map((k) => esc(CH_WHY[k] ?? k)).join(', ');
+  // Un video se guarda solo con su id: de TikTok son 17 a 20 cifras (0093) y de YouTube, 11 caracteres. Otra cosa: nada.
+  const videoHref = (v) => /^\d{17,20}$/.test(v ?? '') ? `https://www.tiktok.com/@/video/${v}` : /^[\w-]{11}$/.test(v ?? '') ? `https://www.youtube.com/watch?v=${v}` : null;
   // El video donde el creador invita: hay que verlo antes de aprobar.
-  const intro = (c) => /^[\w-]{11}$/.test(c.intro_video ?? '') ? `<br><a href="https://www.youtube.com/watch?v=${c.intro_video}" target="_blank" rel="noopener noreferrer">🎬 Ver su video ↗</a>` : '';
+  const intro = (c) => videoHref(c.intro_video) ? `<br><a href="${videoHref(c.intro_video)}" target="_blank" rel="noopener noreferrer">🎬 Ver su video ↗</a>` : '';
   function renderChallenges(list, proofs, creators) {
     if (!list) { $('chList').innerHTML = needs('0079'); $('chProofs').innerHTML = needs('0079'); $('chAsk').innerHTML = needs('0082'); $('chCreators').innerHTML = ''; return; }
     const ask = list.filter((c) => c.listing === 'pending' && c.status === 'active');
@@ -705,7 +707,7 @@
     $('chProofs').innerHTML = proofs.length
       ? `<div class="scroll"><table><thead><tr><th>Persona</th><th>Reto</th><th>Reportes</th><th>Video</th><th></th></tr></thead><tbody>${proofs
         .map((p) => `<tr><td><b>${esc(p.display_name)}</b></td><td>${esc(p.title)}</td><td><b>${p.reports}</b> · ${whys(p.reasons)}</td>`
-          + `<td>${/^[\w-]{11}$/.test(p.video ?? '') ? `<a href="https://www.youtube.com/watch?v=${p.video}" target="_blank" rel="noopener noreferrer">Ver ↗</a>` : 'ya no está'}</td>`
+          + `<td>${videoHref(p.video) ? `<a href="${videoHref(p.video)}" target="_blank" rel="noopener noreferrer">Ver ↗</a>` : 'ya no está'}</td>`
           + `<td><button class="ghost" data-proof="${esc(p.challenge_id)}" data-user="${esc(p.user_id)}" data-keep="1">Está bien</button> <button data-proof="${esc(p.challenge_id)}" data-user="${esc(p.user_id)}">Quitar</button></td></tr>`).join('')}</tbody></table></div>`
       : '<p class="ok-big">✓ Ningún video reportado</p>';
     $('chList').innerHTML = list.length
