@@ -272,6 +272,7 @@
       <div class="grid2">
         <div class="card"><h3>¿Hasta dónde llegan las cuentas nuevas?</h3><div id="steps"></div></div>
         <div class="card"><h3>Cuentas que siguen viniendo</h3><div id="presence"></div></div>
+        <div class="card"><h3>¿Pasan de la primera semana?</h3><div id="firstWeek"></div></div>
         <div class="card"><h3>Héroes que se dejan encontrar</h3><div id="findable"></div></div>
       </div>
       <p class="hint" style="margin-top:8px">Una cuenta es alguien que entró con Google o correo; un héroe es una cuenta que ya eligió su nombre. Por eso siempre hay igual o menos héroes que cuentas. Quien usa la app sin cuenta sale en Play Console. <span id="robots"></span></p>
@@ -411,11 +412,11 @@
 
   async function load() {
     $('reload').disabled = true;
-    const [m, g, i, a, h, u, s, ps, w, ch, cp, cc, fi] = await Promise.all([
+    const [m, g, i, a, h, u, s, ps, w, ch, cp, cc, fi, fw] = await Promise.all([
       db.rpc('admin_metrics'), db.rpc('admin_recent_grants', { p_limit: 30 }), db.rpc('admin_inbox'), db.rpc('admin_accounts'),
       db.rpc('admin_daily_history', { p_days: 30 }), db.rpc('admin_usage'), db.rpc('admin_storage'), db.rpc('admin_path_starts'),
       db.rpc('admin_widgets'),
-      db.rpc('admin_challenges', { p_limit: 50 }), db.rpc('admin_challenge_proofs'), db.rpc('admin_challenge_creators'), db.rpc('admin_findable'),
+      db.rpc('admin_challenges', { p_limit: 50 }), db.rpc('admin_challenge_proofs'), db.rpc('admin_challenge_creators'), db.rpc('admin_findable'), db.rpc('admin_first_week'),
     ]);
     $('reload').disabled = false;
     if (m.error) return say($('loadMsg'), 'No se pudieron leer las métricas: ' + m.error.message, false);
@@ -436,6 +437,7 @@
     renderInbox(i, st, ch.data ?? [], cp.data ?? []);
     renderGoals(x, ret);
     renderAccounts(a.error ? null : a.data);
+    renderFirstWeek(fw.error ? null : fw.data ?? []);
     renderFindable(fi.error ? null : fi.data);
     renderDaily(hist, x);
     renderWeeks(x.weeks, x.accounts);
@@ -551,6 +553,17 @@
     const parts = [['Vinieron esta semana', p.week, '#e2b65c'], ['Hace 1 a 4 semanas que no vienen', p.month, '#96702f'], ['Más de un mes sin venir', p.gone, '#5a5088']];
     $('presence').innerHTML = split(parts)
       + `<p class="hint">De ${plural(p.week + p.month + p.gone, 'cuenta', 'cuentas')} en total.</p>`;
+  }
+
+  // ── La primera semana, según cuándo llegaron (0098). Meta: 6 de cada 10 siguen a los 7 días ──
+  function renderFirstWeek(rows) {
+    if (!rows) { $('firstWeek').innerHTML = needs('0098'); return; }
+    if (!rows.length) { $('firstWeek').innerHTML = '<p>Aún no hay cuentas nuevas en estas semanas.</p>'; return; }
+    const cell = (n, of) => (of ? `<b>${fmt(n)}</b> de ${fmt(of)}` : 'Aún no');
+    const of7 = rows.reduce((n, w) => n + w.old7, 0), n7 = rows.reduce((n, w) => n + w.back7, 0);
+    $('firstWeek').innerHTML = table(['Llegaron', 'Volvieron', 'A los 7 días'])(rows.map((w) => `<tr><td><span style="white-space:nowrap">${esc(fmtDay(w.week))} · ${fmt(w.new)}</span></td><td>${cell(w.back1, w.old1)}</td><td>${cell(w.back7, w.old7)}</td></tr>`).join(''))
+      + (of7 ? `<p>En total siguen <b>${fmt(n7)} de ${fmt(of7)}</b> (${Math.round((100 * n7) / of7)} %). La meta es 60 %.</p>` : '')
+      + '<p class="hint">Por la semana en que crearon la cuenta: cuántos volvieron otro día y cuántos seguían a los 7 días. «Aún no»: nadie de esa semana ha cumplido ese tiempo. Con menos de 30 cuentas, dos o tres personas cambian mucho el resultado.</p>';
   }
 
   // Una barra repartida y, debajo, qué es cada parte con su número.
