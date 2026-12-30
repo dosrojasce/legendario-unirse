@@ -62,6 +62,8 @@
     document.getElementById('bad').classList.remove('hide');
   } else {
     document.getElementById('code').textContent = code;
+    // Google Play le entrega «referrer» a la app recién instalada: así se abre directo en esta invitación.
+    document.getElementById('play').href += '&referrer=' + encodeURIComponent(code);
     var isAndroid = /android/i.test(navigator.userAgent);
     // En Android, "intent://" abre la app si está instalada; si no, vuelve a esta misma página.
     var fallback = location.origin + location.pathname + '?c=' + code + '&sinapp=1';
